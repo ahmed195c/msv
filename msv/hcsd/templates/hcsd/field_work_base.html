@@ -154,6 +154,12 @@ body { margin: 0; min-height: 100vh; background: var(--surface); overflow-x: hid
 @media (max-width: 420px) { .fw-modal__row { grid-template-columns: 1fr; } }
 .fw-modal__field label { font-size: 12px; font-weight: 700; color: var(--ink-2); display: block; margin-bottom: 6px; }
 .fw-modal__field .fw-datefield { min-width: 0; }
+.fw-modal__month {
+  height: 40px; width: 100%; box-sizing: border-box; padding: 0 12px;
+  border: 1.5px solid var(--border); border-radius: 9px; background: #fff;
+  font-family: inherit; font-size: 14px; color: var(--ink);
+}
+.fw-modal__hint { font-size: 12px; color: var(--ink-3); margin: -6px 0 16px; line-height: 1.6; }
 
 .fw-modal__statuses { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 20px; }
 .fw-modal__statuses label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); cursor: pointer; user-select: none; }
@@ -330,6 +336,14 @@ html[data-lang="ar"] .t-en { display: none !important; }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6.5L4.5 19a1 1 0 0 0 .9 1.5h13.2a1 1 0 0 0 .9-1.5L14 9.5V3"/><path d="M6.5 15h11"/></svg>
         <span class="t-ar">تقرير المواد</span><span class="t-en">Materials Report</span>
       </button>
+      <button type="button" class="sidebar-link" onclick="fwOpenModal('fwComparisonModal')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span class="t-ar">تقرير الأداء الشهري</span><span class="t-en">Monthly Performance</span>
+      </button>
+      <button type="button" class="sidebar-link" onclick="fwOpenModal('fwSingleMonthModal')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+        <span class="t-ar">التقرير الشهري التفصيلي</span><span class="t-en">Detailed Monthly Report</span>
+      </button>
     </nav>
 
     <div class="sidebar-spacer"></div>
@@ -435,6 +449,67 @@ html[data-lang="ar"] .t-en { display: none !important; }
   </div>
 </div>
 
+<div class="fw-modal-backdrop" id="fwComparisonModal" onclick="fwCloseModal(event,'fwComparisonModal')">
+  <div class="fw-modal" role="dialog" aria-modal="true" onclick="event.stopPropagation();">
+    <div class="fw-modal__header">
+      <div class="fw-modal__title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span class="t-ar">تقرير الأداء الشهري</span><span class="t-en">Monthly Performance Report</span>
+      </div>
+      <button type="button" class="fw-modal__close" onclick="fwCloseModal(null,'fwComparisonModal')" aria-label="إغلاق">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form method="get" action="{% url 'field_work_comparison_excel' %}">
+      <div class="fw-modal__row">
+        <div class="fw-modal__field">
+          <label for="fw-cmp-month"><span class="t-ar">شهر التقرير</span><span class="t-en">Report Month</span></label>
+          <input type="month" id="fw-cmp-month" name="month" class="fw-modal__month" required onchange="fwCmpPrevMonth(this.value)">
+        </div>
+        <div class="fw-modal__field">
+          <label for="fw-cmp-compare"><span class="t-ar">مقارنة مع شهر</span><span class="t-en">Compare With</span></label>
+          <input type="month" id="fw-cmp-compare" name="compare_month" class="fw-modal__month" required>
+        </div>
+      </div>
+      <p class="fw-modal__hint">
+        <span class="t-ar">يشمل كل بيانات التقرير الشهري، مع مقارنة المؤشرات والحشرات الأكثر شكوى والمبيدات الأكثر استعمالاً. إذا اخترت شهراً غير السابق تُضاف مقارنة بالشهر السابق أيضاً.</span>
+        <span class="t-en">Includes all monthly-report data, plus comparisons of indicators, top complained pests and most-used pesticides. If you pick a month other than the previous one, the previous month is compared too.</span>
+      </p>
+      <button type="submit" class="fw-modal__submit" style="background:#5b21b6;">
+        ⬇ <span class="t-ar">تحميل تقرير الأداء</span><span class="t-en">Download Performance Report</span>
+      </button>
+    </form>
+  </div>
+</div>
+
+<div class="fw-modal-backdrop" id="fwSingleMonthModal" onclick="fwCloseModal(event,'fwSingleMonthModal')">
+  <div class="fw-modal" role="dialog" aria-modal="true" onclick="event.stopPropagation();">
+    <div class="fw-modal__header">
+      <div class="fw-modal__title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+        <span class="t-ar">التقرير الشهري التفصيلي</span><span class="t-en">Detailed Monthly Report</span>
+      </div>
+      <button type="button" class="fw-modal__close" onclick="fwCloseModal(null,'fwSingleMonthModal')" aria-label="إغلاق">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form method="get" action="{% url 'field_work_comparison_excel' %}">
+      <input type="hidden" name="mode" value="single">
+      <div class="fw-modal__field" style="margin-bottom:16px;">
+        <label for="fw-single-month"><span class="t-ar">الشهر</span><span class="t-en">Month</span></label>
+        <input type="month" id="fw-single-month" name="month" class="fw-modal__month" required>
+      </div>
+      <p class="fw-modal__hint">
+        <span class="t-ar">نفس تقرير الأداء الشهري لكن لشهر واحد بدون مقارنة: الملخص، الحشرات الأكثر شكوى، المبيدات الأكثر استعمالاً، المناطق والمراقبين، وكل طلبات الشهر.</span>
+        <span class="t-en">Same as the performance report, for one month with no comparison: summary, top complained pests, most-used pesticides, areas and supervisors, and all the month's orders.</span>
+      </p>
+      <button type="submit" class="fw-modal__submit" style="background:#0f766e;">
+        ⬇ <span class="t-ar">تحميل التقرير</span><span class="t-en">Download Report</span>
+      </button>
+    </form>
+  </div>
+</div>
+
 {% block extra_js %}{% endblock %}
 <script>
 function fwOpenModal(id) {
@@ -452,6 +527,24 @@ function fwOpenModal(id) {
       fwSetDate('fw-mat-to', today, true);
     }
   }
+  if (id === 'fwSingleMonthModal') {
+    var single = document.getElementById('fw-single-month');
+    if (!single.value) single.value = now.getFullYear() + '-' + pad(now.getMonth() + 1);
+  }
+  if (id === 'fwComparisonModal') {
+    var month = document.getElementById('fw-cmp-month');
+    var compare = document.getElementById('fw-cmp-compare');
+    var prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    if (!month.value) month.value = now.getFullYear() + '-' + pad(now.getMonth() + 1);
+    if (!compare.value) compare.value = prev.getFullYear() + '-' + pad(prev.getMonth() + 1);
+  }
+}
+function fwCmpPrevMonth(value) {
+  var parts = (value || '').split('-');
+  if (parts.length < 2) return;
+  var prev = new Date(+parts[0], +parts[1] - 2, 1);
+  var m = prev.getMonth() + 1;
+  document.getElementById('fw-cmp-compare').value = prev.getFullYear() + '-' + (m < 10 ? '0' + m : m);
 }
 function fwCloseModal(evt, id) {
   document.getElementById(id).classList.remove('open');

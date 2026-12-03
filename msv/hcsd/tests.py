@@ -452,3 +452,100 @@ class PestControlRequestFormTests(TestCase):
         permit = PirmetClearance.objects.get(permit_type='pest_control', company=company)
         self.assertEqual(permit.documents.count(), 2)
         self.assertEqual(permit.request_email, 'req@example.com')
+
+
+class FieldWorkComparisonReportTests(TestCase):
+    URL = '/field-work/export/comparison/'
+
+    def setUp(self):
+        from .models import FieldWorkOrder
+        self.admin = User.objects.create_superuser('fw_cmp_admin', password='x')
+        spray = [{'pests': [], 'pesticides': [{'name': 'Actellic 50 EC', 'qty': '8', 'unit': 'ML'}]}]
+        rows = [
+            (datetime.date(2026, 7, 5), 'البعوض,الذباب', 'completed', spray),
+            (datetime.date(2026, 7, 9), 'Mosquitoes', 'completed', spray),
+            (datetime.date(2026, 7, 20), 'القوارض', 'postponed_client', []),
+            (datetime.date(2026, 6, 3), 'بعوض', 'completed', []),
+            (datetime.date(2026, 4, 3), 'الصراصير', 'completed', []),
+        ]
+        for i, (day, pests, status, entries) in enumerate(rows):
+            FieldWorkOrder.objects.create(
+                order_number=f'CMP-{i}', request_date=day, pest_types=pests,
+                status=status, area='الرمثا', spray_entries=entries,
+            )
+
+    def _sheets(self, **params):
+        import openpyxl
+        self.client.force_login(self.admin)
+        response = self.client.get(self.URL, params)
+        self.assertEqual(response.status_code, 200)
+        return openpyxl.load_workbook(io.BytesIO(response.content))
+
+    def _rows(self, ws):
+        return [list(r) for r in ws.iter_rows(values_only=True)]
+
+    def _row(self, ws, label, col=1):
+        """First table row whose label is `label` and that carries numbers."""
+        return next(
+            r for r in self._rows(ws)
+            if r[col - 1] == label and isinstance(r[col], (int, float))
+        )
+
+    def test_compares_chosen_month_and_adds_previous_month(self):
+        wb = self._sheets(month='2026-07', compare_month='2026-04')
+        self.assertEqual(wb.sheetnames[:4], [
+            'ملخص المقارنة', 'الحشرات الأكثر شكوى', 'المبيدات الأكثر استعمالاً', 'المناطق والمراقبين',
+        ])
+        self.assertEqual(wb.sheetnames[4:], ['JUL - 26', 'APR - 26', 'JUN - 26'])
+        totals = self._row(wb['ملخص المقارنة'], 'إجمالي الطلبات')
+        self.assertEqual(totals[1:4], [3, 1, 1])
+        # الفرق / النسبة against April: 3 vs 1 → +2, +200%
+        self.assertEqual(totals[4:6], [2, 2.0])
+
+    def test_completion_rate_change_is_in_points(self):
+        wb = self._sheets(month='2026-07', compare_month='2026-06')
+        rate = self._row(wb['ملخص المقارنة'], 'نسبة الإنجاز')
+        # July 2/3 = 66.67% vs June 1/1 = 100% → −33.3 points, no % change
+        self.assertEqual(rate[1:3], [0.6667, 1.0])
+        self.assertEqual(rate[3:5], [-33.3, '—'])
+
+    def test_pest_names_in_any_spelling_count_together(self):
+        wb = self._sheets(month='2026-07', compare_month='2026-06')
+        ws = wb['الحشرات الأكثر شكوى']
+        mosquito = self._row(ws, 'البعوض', col=2)
+        self.assertEqual(mosquito[2:6], [2, 1, 1, 1.0])
+        self.assertEqual(self._row(ws, 'القوارض', col=2)[2:6], [1, 0, 1, 'جديد'])
+
+    def test_pesticides_count_orders_and_sum_quantities(self):
+        wb = self._sheets(month='2026-07', compare_month='2026-06')
+        row = next(r for r in self._rows(wb['المبيدات الأكثر استعمالاً']) if r[1] == 'Actellic 50 EC')
+        self.assertEqual(row[1:5], ['Actellic 50 EC', 'Primiphos Methyl 50%', 2, 0])
+        self.assertIn('16 ML', row)
+
+    def test_single_month_has_no_comparison_and_shows_share(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(self.URL, {'month': '2026-07', 'mode': 'single'})
+        self.assertIn('FieldWork_Month_2026-07.xlsx', response['Content-Disposition'])
+        wb = self._sheets(month='2026-07', mode='single')
+        self.assertEqual(wb.sheetnames, [
+            'الملخص', 'الحشرات الأكثر شكوى', 'المبيدات الأكثر استعمالاً', 'المناطق والمراقبين',
+            'JUL - 26',
+        ])
+        self.assertEqual(self._row(wb['الملخص'], 'إجمالي الطلبات')[1:2], [3])
+        # البعوض: 2 of July's 3 orders → 66.67%, then the top-area column
+        mosquito = self._row(wb['الحشرات الأكثر شكوى'], 'البعوض', col=2)
+        self.assertEqual(mosquito[2:5], [2, 0.6667, 'الرمثا'])
+        all_text = ' '.join(str(v) for ws in wb.worksheets[:4]
+                            for r in self._rows(ws) for v in r if v)
+        self.assertNotIn('التغير عن', all_text)
+
+    def test_bad_month_falls_back_to_current_month(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(self.URL, {'month': 'junk'})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('FieldWork_Performance_', response['Content-Disposition'])
+
+    def test_requires_admin_or_data_entry(self):
+        self.client.force_login(User.objects.create_user('fw_cmp_viewer', password='x'))
+        response = self.client.get(self.URL, {'month': '2026-07'})
+        self.assertRedirects(response, reverse('field_work_list'), fetch_redirect_response=False)

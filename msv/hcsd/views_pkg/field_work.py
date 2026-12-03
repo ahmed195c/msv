@@ -1800,6 +1800,76 @@ _CLOSURE_REASON = {
 }
 
 
+def _fw_order_row_values(order):
+    """One monthly-report row (columns match _MONTHLY_HEADERS)."""
+    sup_name = (
+        _sup_name(order.received_by)
+        or _sup_name(order.assigned_supervisor)
+        or order.supervisor_name or ''
+    )
+    # Collect unique pests from spray_entries; fall back to pest_types text
+    ordered_pests = []
+    for entry in (order.spray_entries or []):
+        for p in entry.get('pests', []):
+            if p not in ordered_pests:
+                ordered_pests.append(p)
+    pest_col = order.pest_types or ', '.join(ordered_pests)
+
+    return [
+        order.order_number or '',                             # 1
+        order.request_date,                                   # 2
+        order.close_date,                                     # 3
+        order.customer_name or order.site_name or '',         # 4
+        _status_category(order.status),                       # 5 حالة الطلب
+        _CLOSURE_REASON.get(order.status, ''),                # 6 سبب الإغلاق
+        order.postponed_until,                                # 7 تاريخ التأجيل
+        order.mobile or '',                                   # 8
+        order.street_number or '',                            # 9
+        order.house_number or '',                             # 10
+        order.area or order.location or '',                   # 11
+        pest_col,                                             # 12 نوع الحشرات
+        sup_name,                                             # 13
+        order.get_complaint_source_display() or '',           # 14 مصدر الشكوى
+    ]
+
+
+def _fw_write_orders_sheet(ws, orders):
+    """Fill ws with the monthly-report layout: header row + one row per order.
+    Shared by the monthly export and the monthly comparison report."""
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
+
+    thin = Side(style='thin', color='AAAAAA')
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    fill_info = PatternFill('solid', fgColor='1F4E79')
+    font_white = Font(name='Calibri', bold=True, color='FFFFFF', size=9)
+    font_data = Font(name='Calibri', size=9)
+    align_ctr = Alignment(horizontal='center', vertical='center', wrap_text=False)
+    # readingOrder=2 forces RTL explicitly. Without it, Excel auto-detects
+    # per-cell direction from the first character — an area name written in
+    # English (while others are Arabic) then renders left-to-right, so the
+    # column looks inconsistent depending on which language each row happens
+    # to start with.
+    align_lft = Alignment(horizontal='left', vertical='center', wrap_text=False, readingOrder=2)
+
+    ws.sheet_view.rightToLeft = True
+    ws.freeze_panes = 'A2'
+    for col_idx, width in enumerate(_MONTHLY_COL_WIDTHS, start=1):
+        ws.column_dimensions[get_column_letter(col_idx)].width = width
+
+    ws.row_dimensions[1].height = 30
+    for col_idx, hdr in enumerate(_MONTHLY_HEADERS, start=1):
+        c = ws.cell(row=1, column=col_idx, value=hdr)
+        c.border, c.alignment, c.font, c.fill = border, align_ctr, font_white, fill_info
+
+    for r_idx, order in enumerate(orders, start=2):
+        ws.row_dimensions[r_idx].height = 20
+        for col_idx, val in enumerate(_fw_order_row_values(order), start=1):
+            c = ws.cell(row=r_idx, column=col_idx, value=val)
+            c.border, c.font = border, font_data
+            c.alignment = align_ctr if col_idx in (2, 3, 7, 8, 9, 10) else align_lft
+
+
 @login_required
 def field_work_monthly_excel(request):
     if not (_can_admin(request.user) or _can_data_entry(request.user)):
@@ -1809,8 +1879,6 @@ def field_work_monthly_excel(request):
 
     try:
         import openpyxl
-        from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-        from openpyxl.utils import get_column_letter
     except ImportError:
         return HttpResponse('openpyxl is not installed.', status=500)
 
@@ -1868,85 +1936,12 @@ def field_work_monthly_excel(request):
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
 
-    _thin = Side(style='thin', color='AAAAAA')
-    _border = Border(left=_thin, right=_thin, top=_thin, bottom=_thin)
-
-    FILL_INFO  = PatternFill('solid', fgColor='1F4E79')
-    FONT_WHITE = Font(name='Calibri', bold=True, color='FFFFFF', size=9)
-    FONT_DATA  = Font(name='Calibri', size=9)
-    ALIGN_CTR  = Alignment(horizontal='center', vertical='center', wrap_text=False)
-    # readingOrder=2 forces RTL explicitly. Without it, Excel auto-detects
-    # per-cell direction from the first character — an area name written in
-    # English (while others are Arabic) then renders left-to-right, so the
-    # column looks inconsistent depending on which language each row happens
-    # to start with.
-    ALIGN_LFT  = Alignment(horizontal='left',   vertical='center', wrap_text=False, readingOrder=2)
-
     for (yr, month) in sorted(monthly.keys()):
         orders_in_month = monthly[(yr, month)]
         if not orders_in_month:
             continue
-
-        yr2 = str(yr)[-2:]
-        ws = wb.create_sheet(title=f'{_MONTH_ABBR[month - 1]} - {yr2}')
-        ws.sheet_view.rightToLeft = True
-        ws.freeze_panes = 'A2'
-
-        for col_idx, width in enumerate(_MONTHLY_COL_WIDTHS, start=1):
-            ws.column_dimensions[get_column_letter(col_idx)].width = width
-
-        ws.row_dimensions[1].height = 30
-        for col_idx, hdr in enumerate(_MONTHLY_HEADERS, start=1):
-            c = ws.cell(row=1, column=col_idx, value=hdr)
-            c.border    = _border
-            c.alignment = ALIGN_CTR
-            c.font      = FONT_WHITE
-            c.fill = FILL_INFO
-
-        for r_idx, order in enumerate(orders_in_month, start=2):
-            ws.row_dimensions[r_idx].height = 20
-
-            sup_name = (
-                _sup_name(order.received_by)
-                or _sup_name(order.assigned_supervisor)
-                or order.supervisor_name or ''
-            )
-
-            # Collect unique pests from spray_entries; fall back to pest_types text
-            seen_pests: set = set()
-            ordered_pests: list = []
-            for entry in (order.spray_entries or []):
-                for p in entry.get('pests', []):
-                    if p not in seen_pests:
-                        seen_pests.add(p)
-                        ordered_pests.append(p)
-            pest_col = order.pest_types or ', '.join(ordered_pests)
-
-            row_vals = [
-                order.order_number or '',                             # 1
-                order.request_date,                                   # 2
-                order.close_date,                                     # 3
-                order.customer_name or order.site_name or '',         # 4
-                _status_category(order.status),                       # 5 حالة الطلب
-                _CLOSURE_REASON.get(order.status, ''),                # 6 سبب الإغلاق
-                order.postponed_until,                                 # 7 تاريخ التأجيل
-                order.mobile or '',                                   # 8
-                order.street_number or '',                            # 9
-                order.house_number or '',                             # 10
-                order.area or order.location or '',                   # 11
-                pest_col,                                             # 12 نوع الحشرات
-                sup_name,                                             # 13
-                order.get_complaint_source_display() or '',           # 14 مصدر الشكوى
-            ]
-
-            for col_idx, val in enumerate(row_vals, start=1):
-                c = ws.cell(row=r_idx, column=col_idx, value=val)
-                c.border    = _border
-                c.font      = FONT_DATA
-                if col_idx in (2, 3, 7, 8, 9, 10):
-                    c.alignment = ALIGN_CTR
-                else:
-                    c.alignment = ALIGN_LFT
+        ws = wb.create_sheet(title=f'{_MONTH_ABBR[month - 1]} - {str(yr)[-2:]}')
+        _fw_write_orders_sheet(ws, orders_in_month)
 
     if not wb.sheetnames:
         ws = wb.create_sheet('No Data')
