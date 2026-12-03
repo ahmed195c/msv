@@ -16,6 +16,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
 
 from ..models import (
@@ -27,6 +28,20 @@ from .common import _can_admin, _can_data_entry, _can_fw_supervise, _fw_supervis
 logger = logging.getLogger(__name__)
 
 _STATUS_LABELS = dict(FieldWorkOrder.STATUS_CHOICES)
+XLSX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+
+def _xlsx_download(content, filename):
+    """Excel attachment response. The filename may be Arabic: it is sent
+    RFC 6266-encoded (filename*=utf-8''…), which every browser understands."""
+    response = HttpResponse(content, content_type=XLSX_CONTENT_TYPE)
+    response['Content-Disposition'] = content_disposition_header(True, filename)
+    return response
+
+
+def _report_filename(report_name, date_from, date_to):
+    """'التقرير الشهري - 01-01-2026 إلى 30-11-2026.xlsx'"""
+    return f'{report_name} - {date_from:%d-%m-%Y} إلى {date_to:%d-%m-%Y}.xlsx'
 
 
 def _clean_text(value):
@@ -1951,13 +1966,7 @@ def field_work_monthly_excel(request):
     wb.save(buf)
     buf.seek(0)
 
-    filename = f'FieldWork_{date_from}_to_{date_to}.xlsx'
-    response = HttpResponse(
-        buf.getvalue(),
-        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    )
-    response['Content-Disposition'] = f'attachment; filename="{filename}"'
-    return response
+    return _xlsx_download(buf.getvalue(), _report_filename('التقرير الشهري', date_from, date_to))
 
 
 # ---------------------------------------------------------------------------
@@ -2138,13 +2147,7 @@ def field_work_materials_excel(request):
     wb.save(buf)
     buf.seek(0)
 
-    filename = f'FieldWork_Materials_{date_from}_to_{date_to}.xlsx'
-    response = HttpResponse(
-        buf.getvalue(),
-        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    )
-    response['Content-Disposition'] = f'attachment; filename="{filename}"'
-    return response
+    return _xlsx_download(buf.getvalue(), _report_filename('تقرير المواد', date_from, date_to))
 
 
 # ---------------------------------------------------------------------------

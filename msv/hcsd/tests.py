@@ -4,11 +4,13 @@ import io
 import shutil
 import tempfile
 from unittest import mock
+from urllib.parse import unquote
 
 from django.contrib.auth.models import Group, User
 from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils.http import content_disposition_header
 from PIL import Image
 
 from .medical_waste_pdf import pdf_filename
@@ -525,7 +527,10 @@ class FieldWorkComparisonReportTests(TestCase):
     def test_single_month_has_no_comparison_and_shows_share(self):
         self.client.force_login(self.admin)
         response = self.client.get(self.URL, {'month': '2026-07', 'mode': 'single'})
-        self.assertIn('FieldWork_Month_2026-07.xlsx', response['Content-Disposition'])
+        self.assertEqual(
+            response['Content-Disposition'],
+            content_disposition_header(True, 'التقرير الشهري التفصيلي - يوليو 2026.xlsx'),
+        )
         wb = self._sheets(month='2026-07', mode='single')
         self.assertEqual(wb.sheetnames, [
             'الملخص', 'الحشرات الأكثر شكوى', 'المبيدات الأكثر استعمالاً', 'المناطق والمراقبين',
@@ -543,7 +548,22 @@ class FieldWorkComparisonReportTests(TestCase):
         self.client.force_login(self.admin)
         response = self.client.get(self.URL, {'month': 'junk'})
         self.assertEqual(response.status_code, 200)
-        self.assertIn('FieldWork_Performance_', response['Content-Disposition'])
+        self.assertIn('تقرير الأداء الشهري - ', unquote(response['Content-Disposition']))
+
+    def test_download_names_carry_report_name_and_dates(self):
+        self.client.force_login(self.admin)
+        cases = [
+            (self.URL, {'month': '2026-07', 'compare_month': '2026-04'},
+             'تقرير الأداء الشهري - يوليو 2026 مقارنة مع أبريل 2026.xlsx'),
+            (reverse('field_work_monthly_excel'), {'date_from': '2026-07-01', 'date_to': '2026-07-31'},
+             'التقرير الشهري - 01-07-2026 إلى 31-07-2026.xlsx'),
+            (reverse('field_work_materials_excel'), {'date_from': '2026-07-01', 'date_to': '2026-07-31'},
+             'تقرير المواد - 01-07-2026 إلى 31-07-2026.xlsx'),
+        ]
+        for url, params, expected in cases:
+            response = self.client.get(url, params)
+            self.assertEqual(response['Content-Disposition'],
+                             content_disposition_header(True, expected))
 
     def test_requires_admin_or_data_entry(self):
         self.client.force_login(User.objects.create_user('fw_cmp_viewer', password='x'))

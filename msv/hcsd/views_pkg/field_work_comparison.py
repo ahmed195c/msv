@@ -20,7 +20,6 @@ import re
 
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.utils import timezone
 from openpyxl.utils import get_column_letter
@@ -30,7 +29,7 @@ from . import field_work_comparison_xlsx as X
 from .common import _can_admin, _can_data_entry
 from .field_work import (
     _ACTIVE_INGREDIENTS, _FW_DANGEROUS_INFESTATION_GROUPS, _FW_TRULY_CLOSED,
-    _MONTH_ABBR, _fw_write_orders_sheet, _sup_name,
+    _MONTH_ABBR, _fw_write_orders_sheet, _sup_name, _xlsx_download,
 )
 
 
@@ -440,20 +439,16 @@ def field_work_comparison_excel(request):
     month = _parse_month(request.GET.get('month')) or today.replace(day=1)
     if request.GET.get('mode') == 'single':
         compare_month = None
-        filename = f'FieldWork_Month_{month:%Y-%m}.xlsx'
+        filename = f'التقرير الشهري التفصيلي - {_month_label(month)}.xlsx'
     else:
         compare_month = _parse_month(request.GET.get('compare_month'))
         if not compare_month or compare_month == month:
             compare_month = _shift_month(month, -1)
-        filename = f'FieldWork_Performance_{month:%Y-%m}_vs_{compare_month:%Y-%m}.xlsx'
+        filename = (f'تقرير الأداء الشهري - {_month_label(month)} '
+                    f'مقارنة مع {_month_label(compare_month)}.xlsx')
 
     wb = _build_workbook(_build_periods(month, compare_month))
 
     buf = io.BytesIO()
     wb.save(buf)
-    response = HttpResponse(
-        buf.getvalue(),
-        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    )
-    response['Content-Disposition'] = f'attachment; filename="{filename}"'
-    return response
+    return _xlsx_download(buf.getvalue(), filename)
