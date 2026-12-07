@@ -177,6 +177,58 @@ def vehicle_permit(request):
     return render(request, 'hcsd/vehicle_permit.html', context)
 
 
+def apply_vehicle_inspection_report(pirmet, actor, decision, report_notes='', photos=()):
+    """Record a vehicle-permit inspection report (decision 'approved' or
+    'rejected'): status, logs and photos. Used by the inspector's form and by
+    inspection results imported into the desktop app."""
+    old_status = pirmet.status
+    if decision == 'approved':
+        pirmet.status = 'inspection_completed'
+        if pirmet.unapprovedReason:
+            pirmet.unapprovedReason = None
+        pirmet.save(update_fields=['status', 'unapprovedReason'])
+    else:
+        pirmet.status = 'inspection_completed'
+        pirmet.unapprovedReason = report_notes or 'Inspection rejected.'
+        pirmet.save(update_fields=['status', 'unapprovedReason'])
+    _log_pirmet_change(
+        pirmet,
+        'status_change',
+        actor,
+        old_status=old_status,
+        new_status=pirmet.status,
+        notes='Vehicle inspection report submitted.',
+    )
+    _log_pirmet_change(
+        pirmet,
+        'details_update',
+        actor,
+        notes=f'inspection_report:{decision}',
+    )
+    if report_notes:
+        _log_pirmet_change(
+            pirmet,
+            'details_update',
+            actor,
+            notes=f'inspection_report_notes:{report_notes}',
+        )
+    if photos:
+        timestamp = datetime.datetime.now().strftime('%Y%m%d%H%M%S%f')
+        for index, photo in enumerate(photos, start=1):
+            ext = os.path.splitext(photo.name)[1].lower() or '.jpg'
+            photo.name = (
+                f'{VEHICLE_INSPECTION_REPORT_PHOTO_PREFIX}'
+                f'{pirmet.id}_{timestamp}_{index}{ext}'
+            )
+            PirmetDocument.objects.create(pirmet=pirmet, file=photo)
+        _log_pirmet_change(
+            pirmet,
+            'document_upload',
+            actor,
+            notes=f'Vehicle inspection report photos uploaded: {len(photos)}',
+        )
+
+
 @login_required
 def vehicle_permit_detail(request, id):
     pirmet = get_object_or_404(
@@ -351,52 +403,7 @@ def vehicle_permit_detail(request, id):
                 review_errors.append('يُسمح فقط برفع صور JPG/PNG لتقرير التفتيش.')
 
             if not review_errors:
-                old_status = pirmet.status
-                if decision == 'approved':
-                    pirmet.status = 'inspection_completed'
-                    if pirmet.unapprovedReason:
-                        pirmet.unapprovedReason = None
-                    pirmet.save(update_fields=['status', 'unapprovedReason'])
-                else:
-                    pirmet.status = 'inspection_completed'
-                    pirmet.unapprovedReason = report_notes or 'Inspection rejected.'
-                    pirmet.save(update_fields=['status', 'unapprovedReason'])
-                _log_pirmet_change(
-                    pirmet,
-                    'status_change',
-                    request.user,
-                    old_status=old_status,
-                    new_status=pirmet.status,
-                    notes='Vehicle inspection report submitted.',
-                )
-                _log_pirmet_change(
-                    pirmet,
-                    'details_update',
-                    request.user,
-                    notes=f'inspection_report:{decision}',
-                )
-                if report_notes:
-                    _log_pirmet_change(
-                        pirmet,
-                        'details_update',
-                        request.user,
-                        notes=f'inspection_report_notes:{report_notes}',
-                    )
-                if photos:
-                    timestamp = datetime.datetime.now().strftime('%Y%m%d%H%M%S%f')
-                    for index, photo in enumerate(photos, start=1):
-                        ext = os.path.splitext(photo.name)[1].lower() or '.jpg'
-                        photo.name = (
-                            f'{VEHICLE_INSPECTION_REPORT_PHOTO_PREFIX}'
-                            f'{pirmet.id}_{timestamp}_{index}{ext}'
-                        )
-                        PirmetDocument.objects.create(pirmet=pirmet, file=photo)
-                    _log_pirmet_change(
-                        pirmet,
-                        'document_upload',
-                        request.user,
-                        notes=f'Vehicle inspection report photos uploaded: {len(photos)}',
-                    )
+                apply_vehicle_inspection_report(pirmet, request.user, decision, report_notes, photos)
                 return redirect('vehicle_permit_detail', id=pirmet.id)
 
         if action == 'send_payment_link':

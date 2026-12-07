@@ -1,0 +1,55 @@
+{% comment %}
+A card the user drags from this window and drops on the other system's drop
+zone. It carries the same zip as the download, as text (see DRAG_PREFIXES).
+{% include "hcsd/_transfer_drag.html" with url=drag_url title="..." hint="..." %}
+`url`: GET returns the drag text (and X-Transfer-Token when the request
+must be registered); POST (with that token) is sent when the drag starts.
+Needs _transfer_styles.html on the page.
+{% endcomment %}
+<div class="tdrag is-loading" data-tdrag="{{ url }}" draggable="false" role="button" aria-label="{{ title }}">
+  {% csrf_token %}
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg>
+  <span class="tdrag__text">
+    <span class="tdrag__title">{{ title }}</span>
+    <span class="tdrag__hint" data-tdrag-hint data-ready="{{ hint }}">جارٍ التجهيز…</span>
+  </span>
+</div>
+<script>
+(function () {
+  document.querySelectorAll('[data-tdrag]:not([data-tdrag-ready])').forEach(function (card) {
+    card.setAttribute('data-tdrag-ready', '1');
+    var url = card.getAttribute('data-tdrag');
+    var hint = card.querySelector('[data-tdrag-hint]');
+    var csrf = card.querySelector('input[name=csrfmiddlewaretoken]').value;
+    var payload = null, token = null;
+    fetch(url, {credentials: 'same-origin'})
+      .then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        token = r.headers.get('X-Transfer-Token');
+        return r.text();
+      })
+      .then(function (text) {
+        payload = text;
+        card.classList.remove('is-loading');
+        card.setAttribute('draggable', 'true');
+        hint.textContent = hint.getAttribute('data-ready');
+      })
+      .catch(function () {
+        card.classList.remove('is-loading');
+        card.classList.add('is-failed');
+        hint.textContent = 'تعذّر التجهيز للسحب، استخدم زر التحميل.';
+      });
+    card.addEventListener('dragstart', function (e) {
+      if (!payload) { e.preventDefault(); return; }
+      e.dataTransfer.effectAllowed = 'copy';
+      e.dataTransfer.setData('text/plain', payload);
+      card.classList.add('is-dragging');
+      var body = new FormData();
+      body.append('csrfmiddlewaretoken', csrf);
+      if (token) body.append('token', token);
+      fetch(url, {method: 'POST', body: body, credentials: 'same-origin', keepalive: true});
+    });
+    card.addEventListener('dragend', function () { card.classList.remove('is-dragging'); });
+  });
+})();
+</script>

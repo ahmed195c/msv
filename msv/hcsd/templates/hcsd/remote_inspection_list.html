@@ -1,0 +1,57 @@
+{% extends "hcsd/pci_base.html" %}
+{% block title %}تفتيش شركات المكافحة{% endblock %}
+{% block content %}
+<div class="tx-page">
+  <div class="tx-head">
+    <div>
+      <h1>طلبات التفتيش</h1>
+    </div>
+  </div>
+
+  {% include "hcsd/_transfer_messages.html" %}
+
+  {% if can_manage %}
+  <div class="tx-card">
+    {% url 'remote_inspection_list' as list_url %}
+    {% include "hcsd/_transfer_dropzone.html" with action=list_url accept=".msvreq" title="أفلت ملف طلب التفتيش هنا" %}
+  </div>
+  {% endif %}
+
+  <div class="tx-card">
+    <div class="tx-tabs">
+      {% for t in tabs %}
+      <a href="?tab={{ t.key }}" class="tx-tab {% if t.key == tab %}active{% endif %}">{{ t.label }}<b>{{ t.count }}</b></a>
+      {% endfor %}
+    </div>
+    {% if requests %}
+    <table class="tx-table">
+      <thead>
+        <tr>
+          <th>الشركة</th>
+          <th>نوع الطلب</th>
+          <th>الحالة</th>
+          <th class="tx-hide-sm">المفتش</th>
+          <th class="tx-hide-sm">تاريخ الإنشاء</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in requests %}
+        <tr>
+          <td><a href="{% url 'remote_inspection_detail' r.pk %}">{{ r.company_name }}</a></td>
+          <td>{{ r.get_request_type_display }}</td>
+          <td>
+            <span class="tx-badge tx-badge--{{ r.status }}">{{ r.get_status_display }}</span>
+            {% if r.decision %}<span class="tx-badge tx-badge--{{ r.decision }}">{{ r.get_decision_display }}</span>{% endif %}
+          </td>
+          <td class="tx-hide-sm">{% if r.inspector %}{{ r.inspector.get_full_name|default:r.inspector.username }}{% else %}—{% endif %}</td>
+          <td class="tx-hide-sm">{{ r.imported_at|date:"d/m/Y H:i" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="tx-empty">لا توجد طلبات</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -100,6 +100,39 @@ def engineer_addition_create(request):
     })
 
 
+def apply_engineer_addition_inspection_report(pirmet, actor, decision, report_notes='', files=()):
+    """Record an engineer-addition inspection report (decision 'approved' or
+    'rejected'): status, InspectorReview, logs and files. Used by the
+    inspector's form and by inspection results imported into the desktop app."""
+    with transaction.atomic():
+        old_status = pirmet.status
+        pirmet.status = 'inspection_completed'
+        if decision == 'rejected':
+            pirmet.unapprovedReason = report_notes or 'Inspection rejected.'
+            pirmet.save(update_fields=['status', 'unapprovedReason'])
+        else:
+            pirmet.save(update_fields=['status'])
+        InspectorReview.objects.update_or_create(
+            pirmet=pirmet,
+            defaults={'isApproved': decision == 'approved', 'comments': report_notes},
+        )
+        for f in files:
+            PirmetDocument.objects.create(
+                pirmet=pirmet,
+                file=f,
+                doc_type=PirmetDocument.DOC_TYPE_INSPECTION,
+                notes=report_notes,
+            )
+        _log_pirmet_change(pirmet, 'status_change', actor,
+            old_status=old_status, new_status=pirmet.status,
+            notes='Engineer addition inspection report submitted.')
+        _log_pirmet_change(pirmet, 'details_update', actor,
+            notes=f'inspection_report:{decision}')
+        if report_notes:
+            _log_pirmet_change(pirmet, 'details_update', actor,
+                notes=f'inspection_report_notes:{report_notes}')
+
+
 @login_required
 def engineer_addition_detail(request, id):
     pirmet = get_object_or_404(
@@ -251,33 +284,9 @@ def engineer_addition_detail(request, id):
                     review_errors.append(f'الملف "{f.name}" غير مقبول — يُسمح بـ PDF أو صور فقط.')
                     break
             if not review_errors:
-                with transaction.atomic():
-                    old_status = pirmet.status
-                    pirmet.status = 'inspection_completed'
-                    if decision == 'rejected':
-                        pirmet.unapprovedReason = report_notes or 'Inspection rejected.'
-                        pirmet.save(update_fields=['status', 'unapprovedReason'])
-                    else:
-                        pirmet.save(update_fields=['status'])
-                    InspectorReview.objects.update_or_create(
-                        pirmet=pirmet,
-                        defaults={'isApproved': decision == 'approved', 'comments': report_notes},
-                    )
-                    for f in inspection_files:
-                        PirmetDocument.objects.create(
-                            pirmet=pirmet,
-                            file=f,
-                            doc_type=PirmetDocument.DOC_TYPE_INSPECTION,
-                            notes=report_notes,
-                        )
-                    _log_pirmet_change(pirmet, 'status_change', request.user,
-                        old_status=old_status, new_status=pirmet.status,
-                        notes='Engineer addition inspection report submitted.')
-                    _log_pirmet_change(pirmet, 'details_update', request.user,
-                        notes=f'inspection_report:{decision}')
-                    if report_notes:
-                        _log_pirmet_change(pirmet, 'details_update', request.user,
-                            notes=f'inspection_report_notes:{report_notes}')
+                apply_engineer_addition_inspection_report(
+                    pirmet, request.user, decision, report_notes, inspection_files,
+                )
                 return redirect('engineer_addition_detail', id=pirmet.id)
 
         elif action == 'head_approve':

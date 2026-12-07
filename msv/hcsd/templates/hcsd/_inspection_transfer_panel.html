@@ -1,0 +1,29 @@
+{% comment %}
+Desktop app only: send a permit awaiting inspection to the website and bring
+the result back. Include on a permit detail page with `pirmet` in context.
+{% endcomment %}
+{% if desktop_mode and messages or desktop_mode and pirmet.status == 'inspection_pending' %}
+{% include "hcsd/_transfer_styles.html" %}
+{% for message in messages %}
+<div class="tx-alert tx-alert--{% if message.tags == 'error' %}error{% elif message.tags == 'success' %}success{% else %}info{% endif %} no-print" style="margin-top:14px;">{{ message }}</div>
+{% endfor %}
+{% endif %}
+{% if desktop_mode and pirmet.status == 'inspection_pending' %}
+<section class="tx-card no-print" style="margin-top:14px;">
+  <h2>التفتيش عبر الموقع</h2>
+  {% with transfer=pirmet.inspection_transfers.first %}
+  {% if transfer and not transfer.result_imported_at %}
+  <div class="tx-alert tx-alert--info">أُرسل للتفتيش في {{ transfer.exported_at|date:"d/m/Y H:i" }}</div>
+  {% endif %}
+  {% endwith %}
+  {% url 'inspection_transfer_drag' pirmet.id as drag_url %}
+  {% include "hcsd/_transfer_drag.html" with url=drag_url title="اسحب طلب التفتيش إلى صفحة تفتيش شركات المكافحة" hint="امسك هذا الكرت وأفلته في مربع الطلبات بالموقع" %}
+  <div class="tx-or">أو</div>
+  <form method="post" action="{% url 'inspection_transfer_export' pirmet.id %}" style="margin-bottom:12px;">
+    {% csrf_token %}
+    <button type="submit" class="tx-btn tx-btn--block">تحميل ملف طلب التفتيش</button>
+  </form>
+  {% url 'inspection_transfer_import' as import_url %}
+  {% include "hcsd/_transfer_dropzone.html" with action=import_url accept=".msvres" title="أفلت ملف نتيجة التفتيش هنا" %}
+</section>
+{% endif %}

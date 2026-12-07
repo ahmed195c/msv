@@ -1,6 +1,7 @@
 import posixpath
 import random
 import re
+import uuid
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -2278,3 +2279,95 @@ class MedicalWasteInspection(models.Model):
     @property
     def uploaded_files(self):
         return [self.inspector_signature, self.representative_signature, self.notice_attachment, self.pdf_file]
+
+
+# ---------------------------------------------------------------------------
+# Desktop ↔ website inspection transfer
+# ---------------------------------------------------------------------------
+# The desktop app has no inspectors. A permit awaiting inspection is exported
+# from the desktop as a request file, dropped on the website (which creates a
+# RemoteInspectionRequest), inspected there, and the result file is dropped
+# back into the desktop, which records it on the permit.
+
+class InspectionTransfer(models.Model):
+    """Desktop side: one permit's inspection request sent to the website."""
+
+    pirmet = models.ForeignKey(
+        PirmetClearance, on_delete=models.CASCADE, related_name='inspection_transfers',
+    )
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    exported_at = models.DateTimeField(auto_now_add=True)
+    exported_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    result_imported_at = models.DateTimeField(null=True, blank=True)
+    result_imported_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    result_decision = models.CharField(max_length=30, blank=True)
+    inspector_name = models.CharField(max_length=150, blank=True)
+
+    class Meta:
+        ordering = ['-exported_at']
+
+    def __str__(self):
+        return f'{self.pirmet_id} - {self.token}'
+
+
+class RemoteInspectionRequest(models.Model):
+    """Website side: an inspection request brought from the desktop app."""
+
+    TYPE_CHOICES = [
+        ('pest_control', 'تجديد تصريح النشاط'),
+        ('pesticide_transport', 'تصريح مركبة نقل مبيدات'),
+        ('engineer_addition', 'إضافة مهندس'),
+    ]
+    STATUS_CHOICES = [
+        ('pending', 'بانتظار الاستلام'),
+        ('received', 'تم الاستلام للتفتيش'),
+        ('completed', 'اكتمل التفتيش'),
+    ]
+    DECISION_CHOICES = [
+        ('approved', 'معتمد'),
+        ('requirements_required', 'اشتراطات واجبة الاستيفاء'),
+        ('rejected', 'غير معتمد'),
+    ]
+
+    token = models.UUIDField(unique=True)
+    request_type = models.CharField(max_length=30, choices=TYPE_CHOICES)
+    desktop_permit_id = models.PositiveIntegerField()
+    company_name = models.CharField(max_length=200)
+    data = models.JSONField(default=dict, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending', db_index=True)
+    imported_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    imported_at = models.DateTimeField(auto_now_add=True)
+    inspector = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='remote_inspections',
+    )
+    received_at = models.DateTimeField(null=True, blank=True)
+    decision = models.CharField(max_length=30, choices=DECISION_CHOICES, blank=True)
+    notes = models.TextField(blank=True)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    result_downloaded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-imported_at']
+
+    def __str__(self):
+        return f'{self.company_name} - {self.get_request_type_display()}'
+
+
+class RemoteInspectionPhoto(models.Model):
+    request = models.ForeignKey(
+        RemoteInspectionRequest, on_delete=models.CASCADE, related_name='photos',
+    )
+    image = models.ImageField(upload_to='remote_inspections/%Y/%m/')
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['uploaded_at', 'pk']

@@ -569,3 +569,182 @@ class FieldWorkComparisonReportTests(TestCase):
         self.client.force_login(User.objects.create_user('fw_cmp_viewer', password='x'))
         response = self.client.get(self.URL, {'month': '2026-07'})
         self.assertRedirects(response, reverse('field_work_list'), fetch_redirect_response=False)
+
+
+def _png_bytes():
+    buf = io.BytesIO()
+    Image.new('RGB', (8, 8), (200, 30, 30)).save(buf, format='PNG')
+    return buf.getvalue()
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix='msv_transfer_test_'))
+class InspectionTransferTests(TestCase):
+    """Desktop → request file → website inspection → result file → desktop."""
+
+    def setUp(self):
+        from .models import Company, PirmetClearance
+        self.admin = User.objects.create_superuser('tx_admin', password='x')
+        self.inspector = User.objects.create_user('tx_inspector', password='x', first_name='سالم')
+        self.inspector.groups.add(Group.objects.get_or_create(name='inspector')[0])
+        self.company = Company.objects.create(
+            name='شركة الاختبار', number='TL-1', address='الشارقة', landline='065555555',
+        )
+        self.permit = PirmetClearance.objects.create(
+            company=self.company, permit_type='pest_control', status='inspection_pending',
+        )
+
+    def _upload(self, name, content):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        return SimpleUploadedFile(name, content, content_type='application/octet-stream')
+
+    def _export(self):
+        self.client.force_login(self.admin)
+        with self.settings(DESKTOP_MODE=True):
+            response = self.client.post(reverse('inspection_transfer_export', args=[self.permit.pk]))
+        self.assertEqual(response.status_code, 200)
+        return b''.join(response.streaming_content) if response.streaming else response.content
+
+    def _website_inspection(self, request_file, decision='approved', **extra):
+        from .models import RemoteInspectionRequest
+        self.client.force_login(self.admin)
+        self.client.post(reverse('remote_inspection_list'),
+                         {'transfer_file': self._upload('req.msvreq', request_file)})
+        remote = RemoteInspectionRequest.objects.get()
+        self.client.force_login(self.inspector)
+        url = reverse('remote_inspection_detail', args=[remote.pk])
+        self.client.post(url, {'action': 'receive'})
+        self.client.post(url, {
+            'action': 'submit_report', 'decision': decision, 'notes': 'ملاحظة',
+            'photos': [self._upload('p.png', _png_bytes())], **extra,
+        })
+        remote.refresh_from_db()
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse('remote_inspection_result', args=[remote.pk]))
+        return remote, response.content
+
+    def _import(self, result_file):
+        self.client.force_login(self.admin)
+        with self.settings(DESKTOP_MODE=True):
+            return self.client.post(reverse('inspection_transfer_import'),
+                                    {'transfer_file': self._upload('res.msvres', result_file)})
+
+    def test_full_round_trip_records_result_on_desktop_permit(self):
+        from .models import InspectionTransfer, PirmetDocument
+        request_file = self._export()
+        self.assertEqual(self._export(), request_file, 'exporting twice must reuse the same request')
+        remote, result_file = self._website_inspection(
+            request_file, latitude='25.3463', longitude='55.4209')
+        self.assertEqual(remote.status, 'completed')
+        self.assertEqual(remote.company_name, 'شركة الاختبار')
+        self.assertIn(['هاتف الشركة', '065555555'], remote.data['fields'])
+
+        response = self._import(result_file)
+        self.assertRedirects(response, reverse('pest_control_permit_detail', args=[self.permit.pk]),
+                             fetch_redirect_response=False)
+        self.permit.refresh_from_db()
+        self.company.refresh_from_db()
+        self.assertEqual(self.permit.status, 'inspection_completed')
+        self.assertEqual(str(self.company.latitude), '25.346300')
+        self.assertEqual(PirmetDocument.objects.filter(pirmet=self.permit).count(), 1)
+        transfer = InspectionTransfer.objects.get()
+        self.assertEqual((transfer.result_decision, transfer.inspector_name), ('approved', 'سالم'))
+        self.assertTrue(self.permit.changes.filter(notes='inspection_report_notes:ملاحظة').exists())
+
+        again = self._import(result_file)
+        self.assertContains(again, 'تم استيراد نتيجة هذا الطلب مسبقاً')
+
+    def _from_drag(self, text, prefix):
+        import base64
+        self.assertTrue(text.startswith(prefix))
+        return base64.b64decode(text[len(prefix):])
+
+    def test_drag_cards_carry_the_same_request_and_result(self):
+        from .models import InspectionTransfer
+        url = reverse('inspection_transfer_drag', args=[self.permit.pk])
+        self.client.force_login(self.admin)
+        with self.settings(DESKTOP_MODE=True):
+            response = self.client.get(url)
+            self.assertFalse(InspectionTransfer.objects.exists(), 'viewing must not send anything')
+            token = response['X-Transfer-Token']
+            self.assertEqual(self.client.post(url, {'token': token}).status_code, 204)
+            self.client.post(url, {'token': token})
+        transfer = InspectionTransfer.objects.get()
+        self.assertEqual(str(transfer.token), token)
+        self.assertEqual(self.permit.changes.filter(notes='inspection_request_exported').count(), 1)
+
+        request_file = self._from_drag(response.content.decode(), 'MSVREQ1:')
+        remote, _ = self._website_inspection(request_file)
+        self.assertEqual(str(remote.token), token)
+        self.client.force_login(self.inspector)
+        drag_url = reverse('remote_inspection_result_drag', args=[remote.pk])
+        result_file = self._from_drag(self.client.get(drag_url).content.decode(), 'MSVRES1:')
+        self._import(result_file)
+        self.permit.refresh_from_db()
+        self.assertEqual(self.permit.status, 'inspection_completed')
+
+    def test_drag_endpoints_check_permissions(self):
+        self.client.force_login(self.inspector)
+        with self.settings(DESKTOP_MODE=True):
+            url = reverse('inspection_transfer_drag', args=[self.permit.pk])
+            self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.get(url).status_code, 404, 'desktop only')
+
+    def test_rejected_decision_keeps_reason(self):
+        _remote, result_file = self._website_inspection(self._export(), decision='rejected')
+        self._import(result_file)
+        self.permit.refresh_from_db()
+        self.assertEqual((self.permit.status, self.permit.unapprovedReason),
+                         ('inspection_completed', 'ملاحظة'))
+
+    def test_vehicle_permit_cannot_get_requirements_decision(self):
+        from .models import RemoteInspectionRequest
+        self.permit.permit_type = 'pesticide_transport'
+        self.permit.save(update_fields=['permit_type'])
+        remote, _ = self._website_inspection(self._export(), decision='requirements_required')
+        self.assertEqual(remote.status, 'received')
+        self.assertEqual(RemoteInspectionRequest.objects.get().decision, '')
+
+    def test_engineer_addition_and_vehicle_results_are_recorded(self):
+        from .models import InspectorReview, PirmetDocument
+        for permit_type in ('engineer_addition', 'pesticide_transport'):
+            with self.subTest(permit_type=permit_type):
+                from .models import InspectionTransfer, RemoteInspectionRequest
+                InspectionTransfer.objects.all().delete()
+                RemoteInspectionRequest.objects.all().delete()
+                self.permit.permit_type, self.permit.status = permit_type, 'inspection_pending'
+                self.permit.save(update_fields=['permit_type', 'status'])
+                _remote, result_file = self._website_inspection(self._export())
+                self._import(result_file)
+                self.permit.refresh_from_db()
+                self.assertEqual(self.permit.status, 'inspection_completed')
+                self.assertTrue(InspectorReview.objects.get(pirmet=self.permit).isApproved)
+        self.assertEqual(PirmetDocument.objects.filter(pirmet=self.permit).count(), 2)
+
+    def test_bad_and_foreign_files_are_rejected(self):
+        response = self._import(b'not a zip')
+        self.assertContains(response, 'تالف أو غير صالح')
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse('remote_inspection_list'),
+                                    {'transfer_file': self._upload('x.txt', b'hello')})
+        self.assertContains(response, 'هذا ليس ملف طلب التفتيش')
+
+    def test_pages_only_exist_on_their_side(self):
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse('inspection_transfer_import')).status_code, 404)
+        with self.settings(DESKTOP_MODE=True):
+            self.assertEqual(self.client.get(reverse('remote_inspection_list')).status_code, 404)
+
+    def test_only_the_receiving_inspector_can_report(self):
+        from .models import RemoteInspectionRequest
+        self.client.force_login(self.admin)
+        self.client.post(reverse('remote_inspection_list'),
+                         {'transfer_file': self._upload('req.msvreq', self._export())})
+        remote = RemoteInspectionRequest.objects.get()
+        url = reverse('remote_inspection_detail', args=[remote.pk])
+        self.client.force_login(self.inspector)
+        self.client.post(url, {'action': 'receive'})
+        other = User.objects.create_user('tx_other', password='x')
+        other.groups.add(Group.objects.get(name='inspector'))
+        self.client.force_login(other)
+        response = self.client.post(url, {'action': 'submit_report', 'decision': 'approved'})
+        self.assertContains(response, 'فقط المفتش الذي استلم الطلب')

@@ -33,6 +33,11 @@ from .misc import register, vehicle_permit_print, waste_disposal_permit_print, p
 from .engineer_addition import engineer_addition_create, engineer_addition_detail
 from .field_work import field_work_dashboard, field_work_list, field_work_create, field_work_detail, field_work_report, field_work_report_print, field_work_excel_import, field_work_excel_review, field_work_supervisors, field_work_supervisor_orders, field_work_excel_report, field_work_monthly_excel, field_work_materials_excel, field_work_recurring_list, field_work_recurring_edit, field_work_recurring_toggle, field_work_recurring_delete
 from .field_work_comparison import field_work_comparison_excel
+from .inspection_transfer import inspection_transfer_drag, inspection_transfer_export, inspection_transfer_import
+from .remote_inspection import (
+    remote_inspection_list, remote_inspection_detail, remote_inspection_result,
+    remote_inspection_result_drag,
+)
 from .weed_removal import (
     weed_list, weed_create, weed_detail,
     weed_assign_inspector, weed_take_inspection, weed_inspector_done,
@@ -87,6 +92,9 @@ __all__ = [
     'field_work_list', 'field_work_create', 'field_work_detail', 'field_work_report',
     'field_work_report_print', 'field_work_excel_import', 'field_work_excel_review', 'field_work_supervisors',
     'field_work_supervisor_orders', 'field_work_excel_report', 'field_work_monthly_excel', 'field_work_materials_excel', 'field_work_comparison_excel',
+    'inspection_transfer_drag', 'inspection_transfer_export', 'inspection_transfer_import',
+    'remote_inspection_list', 'remote_inspection_detail', 'remote_inspection_result',
+    'remote_inspection_result_drag',
     'field_work_recurring_list', 'field_work_recurring_edit', 'field_work_recurring_toggle', 'field_work_recurring_delete',
     'container_list', 'container_create', 'container_pdf_import', 'container_pdf_review', 'container_detail',
     'container_assign_inspector', 'container_save_location', 'container_contact_biaa',

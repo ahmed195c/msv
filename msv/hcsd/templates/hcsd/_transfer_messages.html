@@ -1,0 +1,6 @@
+{% if messages %}{% for message in messages %}
+<div class="tx-alert tx-alert--{% if message.tags == 'error' %}error{% elif message.tags == 'success' %}success{% else %}info{% endif %}">{{ message }}</div>
+{% endfor %}{% endif %}
+{% if errors %}
+<div class="tx-alert tx-alert--error"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+{% endif %}

@@ -1,0 +1,87 @@
+<style>
+.tx-page { max-width: 1100px; margin: 0 auto; padding: 24px 20px 48px; }
+.tx-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.tx-head h1 { font-size: 22px; font-weight: 800; color: var(--ink); margin: 0; }
+.tx-sub { font-size: 13px; color: var(--ink-3); margin-top: 4px; }
+.tx-card { background: #fff; border: 1px solid var(--surface-2); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+.tx-card h2 { font-size: 15px; font-weight: 800; color: var(--ink); margin: 0 0 14px; }
+.tx-alert { border-radius: 10px; padding: 11px 14px; font-size: 13.5px; margin-bottom: 14px; }
+.tx-alert--error { background: #fdecec; color: #9b1c1c; border: 1px solid #f5c2c2; }
+.tx-alert--success { background: #e7f6ee; color: #1e6b43; border: 1px solid #bfe5cf; }
+.tx-alert--info { background: var(--accent-bg); color: var(--accent-dk); border: 1px solid #b9dde4; }
+.tx-alert ul { margin: 0; padding-inline-start: 18px; }
+
+.tdz__box {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  min-height: 150px; padding: 22px; text-align: center; cursor: pointer;
+  border: 2px dashed #9cc7d1; border-radius: 12px; background: #f6fbfc; color: var(--accent-dk);
+  transition: background .15s, border-color .15s;
+}
+.tdz__box:hover, .tdz__box.is-over { background: var(--accent-bg); border-color: var(--accent); }
+.tdz__box svg { width: 34px; height: 34px; }
+.tdz__title { font-size: 15px; font-weight: 800; }
+.tdz__hint { font-size: 12.5px; color: var(--ink-3); }
+.tdz__input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.tdz__box.is-busy { opacity: .6; pointer-events: none; }
+
+.tdrag { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 12px;
+  border: 1.5px solid var(--accent); border-radius: 12px; background: var(--accent-bg); color: var(--accent-dk);
+  cursor: grab; user-select: none; -webkit-user-select: none; transition: box-shadow .15s, opacity .15s; }
+.tdrag:hover { box-shadow: 0 4px 14px rgba(0,0,0,.10); }
+.tdrag:active, .tdrag.is-dragging { cursor: grabbing; opacity: .7; }
+.tdrag svg { width: 22px; height: 22px; flex: none; }
+.tdrag__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tdrag__title { font-size: 14.5px; font-weight: 800; }
+.tdrag__hint { font-size: 12.5px; color: var(--ink-3); }
+.tdrag.is-loading { opacity: .6; cursor: progress; }
+.tdrag.is-failed { cursor: default; border-color: var(--surface-2); background: #fff; }
+.tx-or { text-align: center; font-size: 12px; color: var(--ink-3); margin: 0 0 12px; }
+
+.tx-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.tx-tab { padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; text-decoration: none;
+  color: var(--ink-2); background: var(--surface); border: 1px solid var(--surface-2); }
+.tx-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.tx-tab b { font-weight: 800; margin-inline-start: 4px; }
+.tx-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.tx-table th { text-align: right; font-size: 12px; color: var(--ink-3); font-weight: 700; padding: 9px 10px; border-bottom: 1px solid var(--surface-2); }
+.tx-table td { padding: 11px 10px; border-bottom: 1px solid var(--surface); vertical-align: middle; }
+.tx-table tr:hover td { background: #fafcfd; }
+.tx-table a { color: var(--accent-dk); font-weight: 700; text-decoration: none; }
+.tx-empty { text-align: center; color: var(--ink-3); padding: 28px 0; font-size: 13.5px; }
+.tx-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.tx-badge--pending { background: #fff4e0; color: #8a5a00; }
+.tx-badge--received { background: #e6f0fb; color: #1f4e8c; }
+.tx-badge--completed { background: #e7f6ee; color: #1e6b43; }
+.tx-badge--approved { background: #e7f6ee; color: #1e6b43; }
+.tx-badge--rejected { background: #fdecec; color: #9b1c1c; }
+.tx-badge--requirements_required { background: #fff4e0; color: #8a5a00; }
+
+.tx-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 18px; }
+.tx-field span { display: block; font-size: 12px; color: var(--ink-3); margin-bottom: 2px; }
+.tx-field b { font-size: 14px; color: var(--ink); font-weight: 700; word-break: break-word; }
+.tx-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 18px;
+  border-radius: 9px; border: none; cursor: pointer; font: inherit; font-size: 14px; font-weight: 800;
+  background: var(--accent); color: #fff; text-decoration: none; }
+.tx-btn:hover { background: var(--accent-dk); }
+.tx-btn--ghost { background: #fff; color: var(--accent-dk); border: 1.5px solid var(--accent-lt); }
+.tx-btn--ghost:hover { background: var(--accent-bg); }
+.tx-btn--block { width: 100%; }
+.tx-form label.tx-label { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin: 14px 0 6px; }
+.tx-form textarea { width: 100%; box-sizing: border-box; min-height: 110px; padding: 10px 12px; border: 1.5px solid var(--surface-2);
+  border-radius: 9px; font: inherit; font-size: 14px; resize: vertical; }
+.tx-choices { display: flex; gap: 8px; flex-wrap: wrap; }
+.tx-choice { position: relative; }
+.tx-choice input { position: absolute; opacity: 0; }
+.tx-choice span { display: inline-block; padding: 9px 16px; border-radius: 9px; border: 1.5px solid var(--surface-2);
+  font-size: 13.5px; font-weight: 700; cursor: pointer; background: #fff; }
+.tx-choice input:checked + span { border-color: var(--accent); background: var(--accent-bg); color: var(--accent-dk); }
+.tx-choice input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tx-loc { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--ink-3); }
+.tx-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.tx-photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 9px; border: 1px solid var(--surface-2); }
+.tx-meta { font-size: 13px; color: var(--ink-3); }
+@media (max-width: 640px) {
+  .tx-page { padding: 16px 12px 40px; }
+  .tx-table .tx-hide-sm { display: none; }
+}
+</style>

@@ -281,6 +281,118 @@ def pest_control_permit(request):
     return render(request, 'hcsd/pest_control_activity_permit.html', context)
 
 
+def apply_activity_inspection_report(pirmet, actor, decision_raw, report_notes='',
+                                     photos=(), company_lat=None, company_lng=None):
+    """Record an activity-permit inspection report: status, insurance
+    requirement, logs, photos and the company location. Used by the
+    inspector's form and by inspection results imported into the desktop app.
+    decision_raw: 'approved', 'requirements_required' or 'rejected'."""
+    requirements_required = decision_raw == 'requirements_required'
+    decision = 'approved' if decision_raw == 'approved' else decision_raw
+    old_status = pirmet.status
+    update_fields = ['status']
+    if decision == 'approved':
+        pirmet.status = 'inspection_completed'
+        if pirmet.inspection_requires_insurance:
+            pirmet.inspection_requires_insurance = False
+            update_fields.append('inspection_requires_insurance')
+        if pirmet.unapprovedReason:
+            pirmet.unapprovedReason = None
+            update_fields.append('unapprovedReason')
+    elif requirements_required:
+        pirmet.status = 'closed_requirements_pending'
+        if not pirmet.inspection_requires_insurance:
+            pirmet.inspection_requires_insurance = True
+            update_fields.append('inspection_requires_insurance')
+        if pirmet.unapprovedReason:
+            pirmet.unapprovedReason = None
+            update_fields.append('unapprovedReason')
+        if (pirmet.insurance_payment_order_number or '').strip():
+            pirmet.insurance_payment_order_number = None
+            update_fields.append('insurance_payment_order_number')
+        if pirmet.insurance_payment_receipt:
+            pirmet.insurance_payment_receipt = None
+            update_fields.append('insurance_payment_receipt')
+    else:
+        pirmet.status = 'inspection_completed'
+        pirmet.unapprovedReason = report_notes or 'Inspection rejected.'
+        update_fields.append('unapprovedReason')
+        if pirmet.inspection_requires_insurance:
+            pirmet.inspection_requires_insurance = False
+            update_fields.append('inspection_requires_insurance')
+        if (pirmet.insurance_payment_order_number or '').strip():
+            pirmet.insurance_payment_order_number = None
+            update_fields.append('insurance_payment_order_number')
+        if pirmet.insurance_payment_receipt:
+            pirmet.insurance_payment_receipt = None
+            update_fields.append('insurance_payment_receipt')
+    pirmet.save(update_fields=update_fields)
+    _log_pirmet_change(
+        pirmet,
+        'status_change',
+        actor,
+        old_status=old_status,
+        new_status=pirmet.status,
+        notes='Inspection report submitted.',
+    )
+    _log_pirmet_change(
+        pirmet,
+        'details_update',
+        actor,
+        notes=f'inspection_report:{decision}',
+    )
+    if decision in {'approved', 'requirements_required'}:
+        requirements_note = 'yes' if requirements_required else 'no'
+        _log_pirmet_change(
+            pirmet,
+            'details_update',
+            actor,
+            notes=f'inspection_requires_insurance:{requirements_note}',
+        )
+        if requirements_required:
+            _log_company_change(
+                pirmet.company,
+                'requirements_followup_needed',
+                actor,
+                notes=(
+                    'تم تفتيش الشركة وتسجيل اشتراطات واجبة الاستيفاء، '
+                    'وتم إغلاق الطلب لحين إنشاء طلب تأمين استيفاء الشروط.'
+                ),
+            )
+    if report_notes:
+        _log_pirmet_change(
+            pirmet,
+            'details_update',
+            actor,
+            notes=f'inspection_report_notes:{report_notes}',
+        )
+    if photos:
+        timestamp = datetime.datetime.now().strftime('%Y%m%d%H%M%S%f')
+        for index, photo in enumerate(photos, start=1):
+            ext = os.path.splitext(photo.name)[1].lower() or '.jpg'
+            photo.name = (
+                f'{INSPECTION_REPORT_PHOTO_PREFIX}'
+                f'{pirmet.id}_{timestamp}_{index}{ext}'
+            )
+            PirmetDocument.objects.create(pirmet=pirmet, file=photo)
+        _log_pirmet_change(
+            pirmet,
+            'document_upload',
+            actor,
+            notes=f'Inspection report photos uploaded: {len(photos)}',
+        )
+    if company_lat is not None and company_lng is not None and pirmet.company:
+        pirmet.company.latitude = company_lat
+        pirmet.company.longitude = company_lng
+        pirmet.company.save(update_fields=['latitude', 'longitude'])
+        _log_company_change(
+            pirmet.company,
+            'updated',
+            actor,
+            notes=f'موقع الشركة تم تحديثه من تقرير التفتيش: {company_lat}, {company_lng}',
+        )
+
+
 @login_required
 def pest_control_permit_detail(request, id):
     pirmet = get_object_or_404(
@@ -1024,108 +1136,10 @@ def pest_control_permit_detail(request, id):
                 review_errors.append('يُسمح فقط برفع صور JPG/PNG لتقرير التفتيش.')
 
             if not review_errors:
-                old_status = pirmet.status
-                update_fields = ['status']
-                if decision == 'approved':
-                    pirmet.status = 'inspection_completed'
-                    if pirmet.inspection_requires_insurance:
-                        pirmet.inspection_requires_insurance = False
-                        update_fields.append('inspection_requires_insurance')
-                    if pirmet.unapprovedReason:
-                        pirmet.unapprovedReason = None
-                        update_fields.append('unapprovedReason')
-                elif requirements_required:
-                    pirmet.status = 'closed_requirements_pending'
-                    if not pirmet.inspection_requires_insurance:
-                        pirmet.inspection_requires_insurance = True
-                        update_fields.append('inspection_requires_insurance')
-                    if pirmet.unapprovedReason:
-                        pirmet.unapprovedReason = None
-                        update_fields.append('unapprovedReason')
-                    if (pirmet.insurance_payment_order_number or '').strip():
-                        pirmet.insurance_payment_order_number = None
-                        update_fields.append('insurance_payment_order_number')
-                    if pirmet.insurance_payment_receipt:
-                        pirmet.insurance_payment_receipt = None
-                        update_fields.append('insurance_payment_receipt')
-                else:
-                    pirmet.status = 'inspection_completed'
-                    pirmet.unapprovedReason = report_notes or 'Inspection rejected.'
-                    update_fields.append('unapprovedReason')
-                    if pirmet.inspection_requires_insurance:
-                        pirmet.inspection_requires_insurance = False
-                        update_fields.append('inspection_requires_insurance')
-                    if (pirmet.insurance_payment_order_number or '').strip():
-                        pirmet.insurance_payment_order_number = None
-                        update_fields.append('insurance_payment_order_number')
-                    if pirmet.insurance_payment_receipt:
-                        pirmet.insurance_payment_receipt = None
-                        update_fields.append('insurance_payment_receipt')
-                pirmet.save(update_fields=update_fields)
-                _log_pirmet_change(
-                    pirmet,
-                    'status_change',
-                    request.user,
-                    old_status=old_status,
-                    new_status=pirmet.status,
-                    notes='Inspection report submitted.',
+                apply_activity_inspection_report(
+                    pirmet, request.user, decision_raw, report_notes,
+                    photos, company_lat, company_lng,
                 )
-                _log_pirmet_change(
-                    pirmet,
-                    'details_update',
-                    request.user,
-                    notes=f'inspection_report:{decision}',
-                )
-                if decision in {'approved', 'requirements_required'}:
-                    requirements_note = 'yes' if requirements_required else 'no'
-                    _log_pirmet_change(
-                        pirmet,
-                        'details_update',
-                        request.user,
-                        notes=f'inspection_requires_insurance:{requirements_note}',
-                    )
-                    if requirements_required:
-                        _log_company_change(
-                            pirmet.company,
-                            'requirements_followup_needed',
-                            request.user,
-                            notes=(
-                                'تم تفتيش الشركة وتسجيل اشتراطات واجبة الاستيفاء، '
-                                'وتم إغلاق الطلب لحين إنشاء طلب تأمين استيفاء الشروط.'
-                            ),
-                        )
-                if report_notes:
-                    _log_pirmet_change(
-                        pirmet,
-                        'details_update',
-                        request.user,
-                        notes=f'inspection_report_notes:{report_notes}',
-                    )
-                if photos:
-                    timestamp = datetime.datetime.now().strftime('%Y%m%d%H%M%S%f')
-                    for index, photo in enumerate(photos, start=1):
-                        ext = os.path.splitext(photo.name)[1].lower() or '.jpg'
-                        photo.name = (
-                            f'{INSPECTION_REPORT_PHOTO_PREFIX}'
-                            f'{pirmet.id}_{timestamp}_{index}{ext}'
-                        )
-                        PirmetDocument.objects.create(pirmet=pirmet, file=photo)
-                    _log_pirmet_change(
-                        pirmet,
-                        'document_upload',
-                        request.user,
-                        notes=f'Inspection report photos uploaded: {len(photos)}',
-                    )
-                if company_lat is not None and company_lng is not None and pirmet.company:
-                    pirmet.company.latitude = company_lat
-                    pirmet.company.longitude = company_lng
-                    pirmet.company.save(update_fields=['latitude', 'longitude'])
-                    _log_company_change(
-                        pirmet.company,
-                        'updated',
-                        request.user,
-                        notes=f'موقع الشركة تم تحديثه من تقرير التفتيش: {company_lat}, {company_lng}',
-                    )
                 return redirect('pest_control_permit_detail', id=pirmet.id)
 
         if action == 'add_inspection_photos':

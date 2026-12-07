@@ -1,0 +1,44 @@
+{% extends "hcsd/base.html" %}
+{% block title %}نتائج التفتيش{% endblock %}
+{% block extra_css %}{% include "hcsd/_transfer_styles.html" %}{% endblock %}
+{% block content %}
+<div class="tx-page">
+  <div class="tx-head"><h1>نتائج التفتيش</h1></div>
+
+  {% include "hcsd/_transfer_messages.html" %}
+
+  <div class="tx-card">
+    {% url 'inspection_transfer_import' as import_url %}
+    {% include "hcsd/_transfer_dropzone.html" with action=import_url accept=".msvres" title="أفلت ملف نتيجة التفتيش هنا" %}
+  </div>
+
+  <div class="tx-card">
+    <h2>الطلبات المرسلة للتفتيش</h2>
+    {% if rows %}
+    <table class="tx-table">
+      <thead>
+        <tr><th>الشركة</th><th>نوع الطلب</th><th class="tx-hide-sm">أُرسل في</th><th>النتيجة</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}{% with t=row.transfer %}
+        <tr>
+          <td>{% if row.detail_url_name %}<a href="{% url row.detail_url_name t.pirmet_id %}">{{ t.pirmet.company.name }}</a>{% else %}{{ t.pirmet.company.name }}{% endif %}</td>
+          <td>{{ row.type_label }}</td>
+          <td class="tx-hide-sm">{{ t.exported_at|date:"d/m/Y H:i" }}</td>
+          <td>
+            {% if t.result_imported_at %}
+              <span class="tx-badge tx-badge--{{ t.result_decision }}">{% if t.result_decision == 'approved' %}معتمد{% elif t.result_decision == 'rejected' %}غير معتمد{% else %}اشتراطات واجبة الاستيفاء{% endif %}</span>
+            {% else %}
+              <span class="tx-badge tx-badge--pending">بانتظار النتيجة</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endwith %}{% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="tx-empty">لم يُرسل أي طلب للتفتيش بعد</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

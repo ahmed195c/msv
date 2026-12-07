@@ -1,0 +1,127 @@
+{% extends "hcsd/pci_base.html" %}
+{% block title %}{{ remote.company_name }} — تفتيش شركات المكافحة{% endblock %}
+{% block content %}
+<div class="tx-page">
+  <div class="tx-head">
+    <div>
+      <h1>{{ remote.company_name }}</h1>
+      <div class="tx-sub">
+        {{ remote.get_request_type_display }} ·
+        <span class="tx-badge tx-badge--{{ remote.status }}">{{ remote.get_status_display }}</span>
+        {% if remote.decision %}<span class="tx-badge tx-badge--{{ remote.decision }}">{{ remote.get_decision_display }}</span>{% endif %}
+      </div>
+    </div>
+    <a href="{% url 'remote_inspection_list' %}" class="tx-btn tx-btn--ghost">← كل الطلبات</a>
+  </div>
+
+  {% include "hcsd/_transfer_messages.html" %}
+
+  <div class="tx-card">
+    <h2>بيانات الطلب</h2>
+    <div class="tx-fields">
+      {% for label, value in fields %}
+      <div class="tx-field"><span>{{ label }}</span><b>{{ value }}</b></div>
+      {% endfor %}
+      {% if location %}
+      <div class="tx-field"><span>موقع الشركة</span>
+        <b><a href="https://www.google.com/maps?q={{ location.lat }},{{ location.lng }}" target="_blank" rel="noopener">فتح في الخريطة</a></b>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if can_receive %}
+  <div class="tx-card">
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="receive">
+      <button type="submit" class="tx-btn tx-btn--block">استلام الطلب</button>
+    </form>
+  </div>
+  {% elif remote.inspector %}
+  <div class="tx-card tx-meta">
+    المفتش: <b>{{ remote.inspector.get_full_name|default:remote.inspector.username }}</b>
+    {% if remote.received_at %} · استلم الطلب في {{ remote.received_at|date:"d/m/Y H:i" }}{% endif %}
+    {% if remote.completed_at %} · أنهى التفتيش في {{ remote.completed_at|date:"d/m/Y H:i" }}{% endif %}
+  </div>
+  {% endif %}
+
+  {% if can_report %}
+  <div class="tx-card">
+    <h2>تقرير التفتيش</h2>
+    <form method="post" enctype="multipart/form-data" class="tx-form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="submit_report">
+      <label class="tx-label">النتيجة</label>
+      <div class="tx-choices">
+        {% for key, label in decisions %}
+        <label class="tx-choice"><input type="radio" name="decision" value="{{ key }}" required><span>{{ label }}</span></label>
+        {% endfor %}
+      </div>
+      <label class="tx-label" for="tx-notes">الملاحظات</label>
+      <textarea id="tx-notes" name="notes" maxlength="5000"></textarea>
+      <label class="tx-label" for="tx-photos">صور التفتيش</label>
+      <input id="tx-photos" type="file" name="photos" accept="image/jpeg,image/png" multiple>
+      {% if remote.request_type == 'pest_control' %}
+      <label class="tx-label">موقع الشركة</label>
+      <div class="tx-loc">
+        <button type="button" class="tx-btn tx-btn--ghost" id="tx-loc-btn">استخدام موقعي الحالي</button>
+        <span id="tx-loc-text"></span>
+      </div>
+      <input type="hidden" name="latitude" id="tx-lat">
+      <input type="hidden" name="longitude" id="tx-lng">
+      {% endif %}
+      <div style="margin-top:18px;"><button type="submit" class="tx-btn tx-btn--block">حفظ التقرير</button></div>
+    </form>
+  </div>
+  {% endif %}
+
+  {% if remote.status == 'completed' %}
+  <div class="tx-card">
+    <h2>نتيجة التفتيش</h2>
+    <div class="tx-fields">
+      <div class="tx-field"><span>النتيجة</span><b>{{ remote.get_decision_display }}</b></div>
+      {% if remote.latitude is not None %}
+      <div class="tx-field"><span>الموقع المسجل</span>
+        <b><a href="https://www.google.com/maps?q={{ remote.latitude }},{{ remote.longitude }}" target="_blank" rel="noopener">فتح في الخريطة</a></b>
+      </div>
+      {% endif %}
+    </div>
+    {% if remote.notes %}<p style="white-space:pre-line;margin:14px 0 0;">{{ remote.notes }}</p>{% endif %}
+    {% if photos %}
+    <div class="tx-photos" style="margin-top:14px;">
+      {% for p in photos %}<a href="{{ p.image.url }}" target="_blank" rel="noopener"><img src="{{ p.image.url }}" alt="صورة تفتيش {{ forloop.counter }}"></a>{% endfor %}
+    </div>
+    {% endif %}
+    {% if can_download %}
+    <div style="margin-top:18px;">
+      {% url 'remote_inspection_result_drag' remote.pk as drag_url %}
+      {% include "hcsd/_transfer_drag.html" with url=drag_url title="اسحب النتيجة إلى نظام سطح المكتب" hint="امسك هذا الكرت وأفلته في مربع نتيجة التفتيش بنظام سطح المكتب" %}
+      <div class="tx-or">أو</div>
+    </div>
+    <form method="post" action="{% url 'remote_inspection_result' remote.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="tx-btn tx-btn--block">تحميل ملف النتيجة لنظام سطح المكتب</button>
+    </form>
+    {% if remote.result_downloaded_at %}<div class="tx-meta" style="margin-top:8px;">حُمّل أول مرة في {{ remote.result_downloaded_at|date:"d/m/Y H:i" }}</div>{% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% if can_report and remote.request_type == 'pest_control' %}
+<script>
+(function () {
+  var btn = document.getElementById('tx-loc-btn'), text = document.getElementById('tx-loc-text');
+  btn.addEventListener('click', function () {
+    if (!navigator.geolocation) { text.textContent = 'المتصفح لا يدعم تحديد الموقع'; return; }
+    text.textContent = 'جاري تحديد الموقع…';
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      document.getElementById('tx-lat').value = pos.coords.latitude.toFixed(6);
+      document.getElementById('tx-lng').value = pos.coords.longitude.toFixed(6);
+      text.textContent = 'تم تحديد الموقع ✓';
+    }, function () { text.textContent = 'تعذر تحديد الموقع'; }, { enableHighAccuracy: true, timeout: 15000 });
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}
