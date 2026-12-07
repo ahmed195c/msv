@@ -23,7 +23,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from ..inspection_transfer import (
     DECISIONS, MAX_PHOTO_BYTES, MAX_PHOTOS, PHOTO_EXTENSIONS, TransferError,
@@ -41,6 +41,11 @@ TABS = {
     'completed': ('اكتمل التفتيش', ('completed',)),
 }
 DECISION_ORDER = ['approved', 'requirements_required', 'rejected']
+# Phone photos are shrunk when saved so the result (which carries them, also
+# when copied or dragged as text) stays small: still clear for a report.
+PHOTO_MAX_SIDE = 1600
+PHOTO_JPEG_QUALITY = 82
+PHOTO_KEEP_UNDER_BYTES = 600 * 1024
 
 
 def _require_website():
@@ -131,6 +136,21 @@ def _clean_photos(files):
     return files, None
 
 
+def _shrink_photo(name, content):
+    """→ (name, bytes): photos larger than PHOTO_MAX_SIDE or
+    PHOTO_KEEP_UNDER_BYTES are turned upright, scaled down and saved as JPEG."""
+    with Image.open(io.BytesIO(content)) as img:
+        if max(img.size) <= PHOTO_MAX_SIDE and len(content) <= PHOTO_KEEP_UNDER_BYTES:
+            return name, content
+        img = ImageOps.exif_transpose(img)
+        img.thumbnail((PHOTO_MAX_SIDE, PHOTO_MAX_SIDE), Image.LANCZOS)
+        if img.mode != 'RGB':
+            img = img.convert('RGB')
+        out = io.BytesIO()
+        img.save(out, 'JPEG', quality=PHOTO_JPEG_QUALITY, optimize=True)
+    return os.path.splitext(name)[0] + '.jpg', out.getvalue()
+
+
 def _coordinate(raw, low, high):
     try:
         value = float((raw or '').strip())
@@ -169,8 +189,9 @@ def _submit_report(request, remote):
         remote.save(update_fields=['decision', 'notes', 'latitude', 'longitude',
                                    'status', 'completed_at'])
         for f in photos:
+            name, content = _shrink_photo(os.path.basename(f.name), f.read())
             RemoteInspectionPhoto.objects.create(
-                request=remote, image=ContentFile(f.read(), name=os.path.basename(f.name)),
+                request=remote, image=ContentFile(content, name=name),
             )
     return []
 

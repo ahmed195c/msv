@@ -2,8 +2,9 @@
 Drag-and-drop file box that submits as soon as a file is dropped or chosen.
 {% include "hcsd/_transfer_dropzone.html" with action=url accept=".msvreq" title="..." %}
 Needs _transfer_styles.html on the page. The file is posted as "transfer_file".
-A card dragged from the other system (_transfer_drag.html) arrives as text;
-it is turned back into the same file and posted the same way.
+A card dragged from the other system (_transfer_drag.html), or copied there
+and pasted here with Ctrl+V anywhere on the page, arrives as text; it is
+turned back into the same file and posted the same way.
 {% endcomment %}
 <form method="post" enctype="multipart/form-data" action="{{ action }}" class="tdz">
   {% csrf_token %}
@@ -11,7 +12,7 @@ it is turned back into the same file and posted the same way.
     <input type="file" name="transfer_file" accept="{{ accept }}" class="tdz__input" required>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
     <span class="tdz__title">{{ title }}</span>
-    <span class="tdz__hint">اسحب الكرت من النظام الآخر أو الملف وأفلته هنا، أو اضغط لاختيار الملف</span>
+    <span class="tdz__hint">اسحب الكرت من النظام الآخر أو الملف وأفلته هنا، أو الصقه هنا (Ctrl+V)، أو اضغط لاختيار الملف</span>
   </label>
 </form>
 <script>
@@ -38,11 +39,11 @@ it is turned back into the same file and posted the same way.
     function fromText(text) {
       text = (text || '').trim();
       if (!prefix || text.indexOf(prefix) !== 0) {
-        fail(/^MSVRE[QS]1:/.test(text) ? 'هذا الكرت لا يخص هذه الصفحة' : 'لم يتم التعرف على ما أفلته');
+        fail(/^MSVRE[QS]1:/.test(text) ? 'هذا الكرت لا يخص هذه الصفحة' : 'لم يتم التعرف على ما أفلته أو لصقته');
         return;
       }
       var raw;
-      try { raw = atob(text.slice(prefix.length)); } catch (err) { fail('البيانات المسحوبة تالفة'); return; }
+      try { raw = atob(text.slice(prefix.length)); } catch (err) { fail('البيانات تالفة، انسخها أو اسحبها من جديد'); return; }
       var bytes = new Uint8Array(raw.length);
       for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
       var dt = new DataTransfer();
@@ -60,6 +61,15 @@ it is turned back into the same file and posted the same way.
       fromText(e.dataTransfer.getData('text/plain'));
     });
     input.addEventListener('change', function () { send(); });
+    // Ctrl+V anywhere on the page, but only for text copied from a card:
+    // ordinary pasting into the page's other fields is left alone.
+    document.addEventListener('paste', function (e) {
+      var text = ((e.clipboardData && e.clipboardData.getData('text/plain')) || '').trim();
+      if (!/^MSVRE[QS]1:/.test(text) || box.classList.contains('is-busy')) return;
+      e.preventDefault();
+      box.scrollIntoView({block: 'center'});
+      fromText(text);
+    });
   });
 })();
 </script>

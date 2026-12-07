@@ -682,6 +682,18 @@ class InspectionTransferTests(TestCase):
         self.permit.refresh_from_db()
         self.assertEqual(self.permit.status, 'inspection_completed')
 
+    def test_large_photos_are_shrunk(self):
+        import io
+        from PIL import Image
+        from .models import RemoteInspectionPhoto
+        buf = io.BytesIO()
+        Image.new('RGB', (4000, 3000), (200, 80, 40)).save(buf, 'PNG')
+        self._website_inspection(self._export(), photos=[self._upload('big.png', buf.getvalue())])
+        photo = RemoteInspectionPhoto.objects.get()
+        self.assertTrue(photo.image.name.endswith('.jpg'))
+        with photo.image.open('rb') as fh, Image.open(fh) as img:
+            self.assertEqual(img.size, (1600, 1200))
+
     def test_drag_endpoints_check_permissions(self):
         self.client.force_login(self.inspector)
         with self.settings(DESKTOP_MODE=True):
