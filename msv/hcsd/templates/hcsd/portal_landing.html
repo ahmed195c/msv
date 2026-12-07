@@ -32,6 +32,9 @@
       --medical-color:    #be123c;
       --medical-dk:       #9f1239;
       --medical-lt:       #fff1f2;
+      --pci-color:        #0f766e;
+      --pci-dk:           #115e59;
+      --pci-lt:           #f0fdfa;
       --ink:   #1f2937;
       --ink-2: #4b5563;
       --ink-3: #9ca3af;
@@ -238,6 +241,13 @@
     .portal-card--medical .portal-card-btn        { background: var(--medical-color); }
     .portal-card--medical .portal-card-btn:hover  { background: var(--medical-dk); }
 
+    .portal-card--pci::before                     { background: var(--pci-color); }
+    .portal-card--pci:hover                       { border-color: var(--pci-color); }
+    .portal-card--pci .portal-card-icon           { background: var(--pci-lt); color: var(--pci-color); }
+    .portal-card--pci .portal-card-name           { color: var(--pci-color); }
+    .portal-card--pci .portal-card-btn            { background: var(--pci-color); }
+    .portal-card--pci .portal-card-btn:hover      { background: var(--pci-dk); }
+
     /* ── Footer ── */
     .portal-footer {
       margin-top: 48px;
@@ -435,6 +445,19 @@
         </svg>
       </div>
       <div class="portal-card-name">تفتيش النفايات الطبية</div>
+
+    </a>
+
+    <!-- Pest Control Company Inspections -->
+    <a href="{% url 'remote_inspection_list' %}" class="portal-card portal-card--pci">
+      <div class="portal-card-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 3h6a1 1 0 0 1 1 1v2H8V4a1 1 0 0 1 1-1z"/>
+          <path d="M16 5h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/>
+          <path d="M9 14l2 2 4-4"/>
+        </svg>
+      </div>
+      <div class="portal-card-name">تفتيش شركات المكافحة</div>
 
     </a>
     {% endif %}
