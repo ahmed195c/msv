@@ -358,7 +358,7 @@
             <form method="post" class="ref-edit-form">
               {% csrf_token %}
               <input type="hidden" name="action" value="send_payment_link">
-              <input name="payment_number" type="text" maxlength="100" value="{{ pirmet.PaymentNumber }}" required aria-label="رقم أمر الدفع الجديد">
+              <input name="payment_number" type="text" inputmode="numeric" pattern="[0-9]+" title="أرقام فقط" data-digits-only maxlength="100" value="{{ pirmet.PaymentNumber }}" required aria-label="رقم أمر الدفع الجديد">
               <button type="submit" class="btn-action">حفظ</button>
             </form>
           </details>
@@ -384,7 +384,7 @@
           <label for="pd_expiry_date">تاريخ الانتهاء</label>
           <input id="pd_expiry_date" name="expiry_date" type="date" required value="{{ pirmet.dateOfExpiry|date:'Y-m-d' }}">
           <label for="pd_payment_number">رقم أمر الدفع</label>
-          <input id="pd_payment_number" name="payment_number" type="text" value="{{ pirmet.PaymentNumber|default:'' }}">
+          <input id="pd_payment_number" name="payment_number" type="text" inputmode="numeric" pattern="[0-9]+" title="أرقام فقط" data-digits-only value="{{ pirmet.PaymentNumber|default:'' }}">
           <label for="pd_payment_date">تاريخ الدفع</label>
           <input id="pd_payment_date" name="payment_date" type="date" value="{{ pirmet.payment_date|date:'Y-m-d' }}">
           <label for="pd_trade_license_exp">تاريخ انتهاء الرخصة التجارية (يُحدَّث في ملف الشركة)</label>
@@ -497,7 +497,7 @@
           {% csrf_token %}
           <input type="hidden" name="action" value="send_payment_link">
           <label for="payment_number">رقم أمر الدفع</label>
-          <input id="payment_number" name="payment_number" type="text" required>
+          <input id="payment_number" name="payment_number" type="text" inputmode="numeric" pattern="[0-9]+" title="أرقام فقط" data-digits-only required>
           <button type="submit" class="btn-action">حفظ رقم الدفع</button>
         </form>
       </div>
@@ -675,5 +675,16 @@ function toggleWasteEdit() {
   panel.style.display = open ? 'none' : 'block';
   btn.textContent = open ? '✏ تعديل' : '✕ إغلاق';
 }
+</script>
+<script>
+  // رقم أمر الدفع: أرقام فقط (الأرقام العربية ٠-٩ تتحول إلى 0-9)
+  document.querySelectorAll('[data-digits-only]').forEach(function (el) {
+    el.addEventListener('input', function () {
+      var v = el.value.replace(/[\u0660-\u0669]/g, function (d) { return d.charCodeAt(0) - 0x0660; })
+                      .replace(/[\u06F0-\u06F9]/g, function (d) { return d.charCodeAt(0) - 0x06F0; })
+                      .replace(/\D/g, '');
+      if (v !== el.value) el.value = v;
+    });
+  });
 </script>
 {% endblock %}

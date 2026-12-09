@@ -483,7 +483,7 @@
             <form method="post" class="ref-edit-form">
               {% csrf_token %}
               <input type="hidden" name="action" value="send_payment_link">
-              <input name="disposal_reference" type="text" maxlength="100" value="{{ disposal_request.disposal_reference }}" required aria-label="رقم أمر الدفع الجديد">
+              <input name="disposal_reference" type="text" inputmode="numeric" pattern="[0-9]+" title="أرقام فقط" data-digits-only maxlength="100" value="{{ disposal_request.disposal_reference }}" required aria-label="رقم أمر الدفع الجديد">
               <button type="submit" class="btn-action">حفظ</button>
             </form>
           </details>
@@ -573,7 +573,7 @@
         {% csrf_token %}
         <input type="hidden" name="action" value="send_payment_link">
         <label for="disposal_reference">رقم أمر الدفع</label>
-        <input id="disposal_reference" name="disposal_reference" type="text" required>
+        <input id="disposal_reference" name="disposal_reference" type="text" inputmode="numeric" pattern="[0-9]+" title="أرقام فقط" data-digits-only required>
         <button type="submit" class="btn-action btn-action--full">حفظ رقم الدفع</button>
       </form>
     </div>
@@ -856,5 +856,16 @@
   initDropZone('photo-dz',  'photo-file',  'photo-chosen',  true);
   initDropZone('report-dz', 'report-file', 'report-chosen', true);
 })();
+</script>
+<script>
+  // رقم أمر الدفع: أرقام فقط (الأرقام العربية ٠-٩ تتحول إلى 0-9)
+  document.querySelectorAll('[data-digits-only]').forEach(function (el) {
+    el.addEventListener('input', function () {
+      var v = el.value.replace(/[\u0660-\u0669]/g, function (d) { return d.charCodeAt(0) - 0x0660; })
+                      .replace(/[\u06F0-\u06F9]/g, function (d) { return d.charCodeAt(0) - 0x06F0; })
+                      .replace(/\D/g, '');
+      if (v !== el.value) el.value = v;
+    });
+  });
 </script>
 {% endblock %}

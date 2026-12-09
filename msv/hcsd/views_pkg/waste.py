@@ -170,7 +170,19 @@ def _previous_waste_permit_expiry(company, exclude_pk):
     return prev.dateOfExpiry if prev else None
 
 
-DISPOSAL_REFERENCE_MAX_LENGTH = 100
+PAYMENT_ORDER_NUMBER_MAX_LENGTH = 100
+PAYMENT_ORDER_NUMBER_ERROR = 'رقم أمر الدفع يجب أن يحتوي على أرقام فقط.'
+
+
+def _is_valid_payment_order_number(value):
+    """Payment order numbers are plain ASCII digits (0-9) only."""
+    return (
+        0 < len(value) <= PAYMENT_ORDER_NUMBER_MAX_LENGTH
+        and value.isascii()
+        and value.isdigit()
+    )
+
+
 WASTE_PERMIT_TERM_MONTHS = 6
 # An issued waste permit moves through these statuses as disposal requests
 # are filed and inspected; it is still an issued permit in all of them.
@@ -283,6 +295,8 @@ def _edit_issued_waste_permit(request, pirmet):
         errors.append('تاريخ الدفع غير صالح.')
     if license_exp_raw and not license_exp:
         errors.append('تاريخ انتهاء الرخصة التجارية غير صالح.')
+    if payment_number and not _is_valid_payment_order_number(payment_number):
+        errors.append(PAYMENT_ORDER_NUMBER_ERROR)
     if errors:
         return errors
 
@@ -379,8 +393,8 @@ def waste_permit_detail(request, id):
             old_number = (pirmet.PaymentNumber or '').strip()
             if not payment_number:
                 review_errors.append('يرجى إدخال رقم أمر دفع التصريح.')
-            elif len(payment_number) > DISPOSAL_REFERENCE_MAX_LENGTH:
-                review_errors.append('رقم أمر الدفع طويل جداً.')
+            elif not _is_valid_payment_order_number(payment_number):
+                review_errors.append(PAYMENT_ORDER_NUMBER_ERROR)
             if not review_errors and payment_number != old_number:
                 pirmet.PaymentNumber = payment_number
                 pirmet.save(update_fields=['PaymentNumber'])
@@ -881,8 +895,8 @@ def waste_disposal_request_detail(request, permit_id, request_id=None):
             reference = (request.POST.get('disposal_reference') or '').strip()
             if not reference:
                 review_errors.append('يرجى إدخال رقم أمر دفع طلب التخلص.')
-            elif len(reference) > DISPOSAL_REFERENCE_MAX_LENGTH:
-                review_errors.append('رقم أمر الدفع طويل جداً.')
+            elif not _is_valid_payment_order_number(reference):
+                review_errors.append(PAYMENT_ORDER_NUMBER_ERROR)
             if not review_errors and reference == old_reference:
                 return redirect('waste_disposal_request_detail', permit_id=permit.id, request_id=disposal_request.id)
             if not review_errors:
