@@ -1510,6 +1510,19 @@
             </div>
           {% endif %}
         </div>
+        {% if can_resume_after_requirements %}
+          <div class="doc-form-body no-print">
+            <form method="post" class="review-form"
+                  onsubmit="return confirm('تأكيد استيفاء الاشتراطات وإعادة الطلب للتفتيش؟');">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="resume_after_requirements">
+              <p style="font-size:12.5px;color:var(--pd-ink-3, #5b6b7f);margin:0 0 8px;">
+                عند استيفاء الشركة للاشتراطات، يعود الطلب لمرحلة التفتيش ليستلمه مفتش ويُدخل قراراً جديداً.
+              </p>
+              <button type="submit">✓ تم استيفاء الاشتراطات — إعادة الطلب للتفتيش</button>
+            </form>
+          </div>
+        {% endif %}
       </section>
     {% endif %}
 

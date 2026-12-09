@@ -831,6 +831,7 @@
                 {% elif log.action == "requirements_insurance_created" %}تم إنشاء طلب تأمين
                 {% elif log.action == "requirements_insurance_paid" %}تم دفع تأمين استيفاء الشروط
                 {% elif log.action == "requirements_insurance_refunded" %}تم استرداد تأمين استيفاء الشروط
+                {% elif log.action == "requirements_met" %}تم استيفاء الاشتراطات وإعادة الطلب للتفتيش
                 {% elif log.action == "location_saved" %}تم تحديد موقع الشركة
                 {% else %}{{ log.action }}{% endif %}
               </div>

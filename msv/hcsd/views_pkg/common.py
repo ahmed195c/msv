@@ -530,6 +530,7 @@ _LOG_NOTE_TRANSLATIONS = {
     'Inspection payment reference recorded.':                'تم تسجيل رقم أمر دفع التفتيش.',
     'Inspection payment reference updated.':                 'تم تحديث رقم أمر دفع التفتيش.',
     'Inspection payment received.':                          'تم استلام دفع التفتيش.',
+    'Requirements met: back to inspection.':                 'تم استيفاء الاشتراطات وإعادة الطلب للتفتيش.',
     'Inspector review updated.':                              'تم تحديث مراجعة المفتش.',
     'Head of section final approval.':                        'تم الاعتماد النهائي من رئيس القسم.',
     'Head of section rejected - request closed.':             'تم رفض الطلب من رئيس القسم وإغلاقه.',

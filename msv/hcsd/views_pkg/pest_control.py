@@ -281,6 +281,42 @@ def pest_control_permit(request):
     return render(request, 'hcsd/pest_control_activity_permit.html', context)
 
 
+REQUIREMENTS_PENDING_STATUS = 'closed_requirements_pending'
+
+
+def resume_after_requirements(pirmet, actor):
+    """The company has met the requirements the inspector recorded: send the
+    request back to inspection, unassigned, so an inspector receives it for a
+    follow-up visit and records a new decision."""
+    old_status = pirmet.status
+    with transaction.atomic():
+        pirmet.status = 'inspection_pending'
+        pirmet.save(update_fields=['status'])
+        InspectorReview.objects.filter(pirmet=pirmet).update(
+            inspector=None,
+            inspector_user=None,
+            isApproved=False,
+            comments='تم استيفاء الاشتراطات - بانتظار إعادة التفتيش.',
+        )
+        _log_pirmet_change(
+            pirmet,
+            'status_change',
+            actor,
+            old_status=old_status,
+            new_status=pirmet.status,
+            notes='Requirements met: back to inspection.',
+        )
+        _log_company_change(
+            pirmet.company,
+            'requirements_met',
+            actor,
+            notes=(
+                f'تم استيفاء الاشتراطات لطلب تصريح النشاط رقم {pirmet.id}، '
+                'وأُعيد الطلب للتفتيش.'
+            ),
+        )
+
+
 def apply_activity_inspection_report(pirmet, actor, decision_raw, report_notes='',
                                      photos=(), company_lat=None, company_lng=None):
     """Record an activity-permit inspection report: status, insurance
@@ -711,6 +747,15 @@ def pest_control_permit_detail(request, id):
                     new_status=pirmet.status,
                     notes=f'Administrative cancellation: {cancel_reason}',
                 )
+                return redirect('pest_control_permit_detail', id=pirmet.id)
+
+        if action == 'resume_after_requirements':
+            if not _can_admin(request.user):
+                review_errors.append('ليس لديك صلاحية لإعادة الطلب للتفتيش.')
+            elif pirmet.status != REQUIREMENTS_PENDING_STATUS:
+                review_errors.append('هذا الطلب ليس بانتظار استيفاء الاشتراطات.')
+            if not review_errors:
+                resume_after_requirements(pirmet, request.user)
                 return redirect('pest_control_permit_detail', id=pirmet.id)
 
         if action == 'add_violation':
@@ -1327,6 +1372,9 @@ def pest_control_permit_detail(request, id):
             'can_add_violation': can_add_violation,
             'can_upload_violation_receipt': can_upload_violation_receipt,
             'requirements_required': requirements_required,
+            'can_resume_after_requirements': (
+                _can_admin(request.user) and pirmet.status == REQUIREMENTS_PENDING_STATUS
+            ),
             'can_record_inspection_payment_reference': can_record_inspection_payment_reference,
             'can_record_inspection_payment_receipt': can_record_inspection_payment_receipt,
             'can_head_approve': can_head_approve,

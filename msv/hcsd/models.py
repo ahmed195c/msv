@@ -780,6 +780,7 @@ class CompanyChangeLog(models.Model):
         ('requirements_insurance_created', 'Requirements Insurance Created'),
         ('requirements_insurance_paid', 'Requirements Insurance Paid'),
         ('requirements_insurance_refunded', 'Requirements Insurance Refunded'),
+        ('requirements_met', 'Requirements Met'),
         ('waste_permit_created', 'Waste Permit Created'),
         ('waste_permit_payment_reference', 'Waste Permit Payment Reference'),
         ('waste_permit_paid', 'Waste Permit Paid'),
