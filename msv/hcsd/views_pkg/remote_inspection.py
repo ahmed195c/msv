@@ -40,7 +40,6 @@ TABS = {
     'received': ('قيد التفتيش', ('received',)),
     'completed': ('اكتمل التفتيش', ('completed',)),
 }
-DECISION_ORDER = ['approved', 'requirements_required', 'rejected']
 # Phone photos are shrunk when saved so the result (which carries them, also
 # when copied or dragged as text) stays small: still clear for a report.
 PHOTO_MAX_SIDE = 1600
