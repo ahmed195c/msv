@@ -170,6 +170,7 @@ def _previous_waste_permit_expiry(company, exclude_pk):
     return prev.dateOfExpiry if prev else None
 
 
+DISPOSAL_REFERENCE_MAX_LENGTH = 100
 WASTE_PERMIT_TERM_MONTHS = 6
 # An issued waste permit moves through these statuses as disposal requests
 # are filed and inspected; it is still an issued permit in all of them.
@@ -375,23 +376,31 @@ def waste_permit_detail(request, id):
             if pirmet.status != 'payment_pending':
                 review_errors.append('هذا الطلب ليس بانتظار إدخال رقم دفع التصريح.')
             payment_number = (request.POST.get('payment_number') or '').strip()
+            old_number = (pirmet.PaymentNumber or '').strip()
             if not payment_number:
                 review_errors.append('يرجى إدخال رقم أمر دفع التصريح.')
-            if not review_errors:
+            elif len(payment_number) > DISPOSAL_REFERENCE_MAX_LENGTH:
+                review_errors.append('رقم أمر الدفع طويل جداً.')
+            if not review_errors and payment_number != old_number:
                 pirmet.PaymentNumber = payment_number
                 pirmet.save(update_fields=['PaymentNumber'])
-                _log_pirmet_change(
-                    pirmet,
-                    'details_update',
-                    request.user,
-                    notes='Waste permit payment reference recorded.',
-                )
+                if old_number:
+                    log_note = f'رقم أمر الدفع: {old_number} ← {payment_number}'
+                    company_note = (
+                        f'تم تعديل رقم أمر دفع تصريح التخلص #{pirmet.permit_no} '
+                        f'من {old_number} إلى {payment_number}.'
+                    )
+                else:
+                    log_note = 'Waste permit payment reference recorded.'
+                    company_note = f'تم تسجيل رقم دفع تصريح التخلص #{pirmet.permit_no}.'
+                _log_pirmet_change(pirmet, 'details_update', request.user, notes=log_note)
                 _log_company_change(
                     pirmet.company,
                     'waste_permit_payment_reference',
                     request.user,
-                    notes=f'تم تسجيل رقم دفع تصريح التخلص #{pirmet.permit_no}.',
+                    notes=company_note,
                 )
+            if not review_errors:
                 return redirect('waste_permit_detail', id=pirmet.id)
 
         if action == 'payment':
@@ -863,12 +872,27 @@ def waste_disposal_request_detail(request, permit_id, request_id=None):
         if action == 'send_payment_link':
             if not _can_admin(request.user):
                 review_errors.append('ليس لديك صلاحية لإدخال رقم الدفع.')
-            if disposal_request.status != 'payment_pending':
+            old_reference = (disposal_request.disposal_reference or '').strip()
+            if old_reference:
+                if disposal_request.status == 'cancelled_admin':
+                    review_errors.append('لا يمكن تعديل رقم أمر الدفع لطلب مغلق.')
+            elif disposal_request.status != 'payment_pending':
                 review_errors.append('الطلب ليس بانتظار الدفع.')
             reference = (request.POST.get('disposal_reference') or '').strip()
             if not reference:
                 review_errors.append('يرجى إدخال رقم أمر دفع طلب التخلص.')
+            elif len(reference) > DISPOSAL_REFERENCE_MAX_LENGTH:
+                review_errors.append('رقم أمر الدفع طويل جداً.')
+            if not review_errors and reference == old_reference:
+                return redirect('waste_disposal_request_detail', permit_id=permit.id, request_id=disposal_request.id)
             if not review_errors:
+                if old_reference:
+                    change_note = (
+                        f'تم تعديل رقم أمر دفع طلب التخلص رقم {disposal_request.id} '
+                        f'من {old_reference} إلى {reference}.'
+                    )
+                else:
+                    change_note = f'تم تسجيل رقم دفع طلب التخلص رقم {disposal_request.id}.'
                 disposal_request.disposal_reference = reference
                 disposal_request.reference_recorded_by = request.user
                 disposal_request.reference_recorded_at = timezone.now()
@@ -885,7 +909,7 @@ def waste_disposal_request_detail(request, permit_id, request_id=None):
                     permit.company,
                     'waste_request_payment_reference',
                     request.user,
-                    notes=f'تم تسجيل رقم دفع طلب التخلص رقم {disposal_request.id}.',
+                    notes=change_note,
                 )
                 return redirect('waste_disposal_request_detail', permit_id=permit.id, request_id=disposal_request.id)
 

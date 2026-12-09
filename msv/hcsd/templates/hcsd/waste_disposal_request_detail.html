@@ -232,6 +232,13 @@
     .detail-item { flex-direction: column; gap: 3px; }
     .detail-item .label { width: 100%; padding-left: 0; }
   }
+  .ref-edit { display:inline-block; margin-inline-start:10px; vertical-align:middle; }
+  .ref-edit > summary { cursor:pointer; font-size:12px; font-weight:600; color:var(--pd-accent, #0f6cbd); list-style:none; }
+  .ref-edit > summary::-webkit-details-marker { display:none; }
+  .ref-edit[open] > summary { margin-bottom:6px; }
+  .ref-edit-form { display:flex; gap:6px; align-items:center; }
+  .ref-edit-form input[type=text] { padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; min-width:160px; }
+.ref-edit-form .btn-action { padding:6px 14px; font-size:12px; }
 </style>
 {% endblock %}
 {% block content %}
@@ -468,7 +475,20 @@
       <div class="doc-table-divider"><span>بيانات الدفع</span></div>
       <div class="detail-item">
         <span class="label">رقم أمر الدفع</span>
-        <span class="value">{{ disposal_request.disposal_reference|default:"—" }}</span>
+        <span class="value">
+          {{ disposal_request.disposal_reference|default:"—" }}
+          {% if can_record_payment and disposal_request.disposal_reference and disposal_request.status != 'cancelled_admin' %}
+          <details class="ref-edit no-print">
+            <summary>تعديل</summary>
+            <form method="post" class="ref-edit-form">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="send_payment_link">
+              <input name="disposal_reference" type="text" maxlength="100" value="{{ disposal_request.disposal_reference }}" required aria-label="رقم أمر الدفع الجديد">
+              <button type="submit" class="btn-action">حفظ</button>
+            </form>
+          </details>
+          {% endif %}
+        </span>
       </div>
       <div class="detail-item">
         <span class="label">إيصال الدفع</span>
