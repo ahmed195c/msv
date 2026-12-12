@@ -2667,6 +2667,58 @@ def field_work_supervisors(request):
 # Supervisor order history
 # ---------------------------------------------------------------------------
 
+SUPERVISOR_ORDERS_PAGE_SIZE = 30
+SUPERVISOR_ORDERS_TAKE_MAX = 1000
+
+
+def _parse_take_count(raw):
+    """A positive "select N orders" count, capped; None when absent/invalid."""
+    try:
+        n = int((raw or '').strip())
+    except ValueError:
+        return None
+    return min(n, SUPERVISOR_ORDERS_TAKE_MAX) if n > 0 else None
+
+
+def _supervisor_orders_qs(pk):
+    """Every order assigned to or received by supervisor `pk`, newest first."""
+    from django.db.models import Q
+    return (
+        FieldWorkOrder.objects
+        .filter(Q(assigned_supervisor_id=pk) | Q(received_by_id=pk))
+        .order_by('-created_at', '-pk')
+    )
+
+
+def _filter_supervisor_orders(qs, quick_filter, status_filter, search_q):
+    """Apply the supervisor orders page's quick filter, status and search."""
+    from django.db.models import Q
+    if quick_filter == 'today':
+        today = timezone.localdate()
+        qs = qs.filter(Q(request_date=today) | Q(request_date__isnull=True, created_at__date=today))
+    elif quick_filter == 'new':
+        qs = qs.filter(status__in=['new', 'supervisor_assigned'])
+    elif quick_filter == 'received':
+        qs = qs.filter(status__in=['supervisor_assigned', 'order_received'])
+    elif quick_filter == 'completed':
+        qs = qs.filter(status='completed')
+    elif quick_filter == 'closed':
+        qs = qs.filter(status__in=_FW_TRULY_CLOSED)
+    elif quick_filter == 'postponed':
+        qs = qs.filter(status='postponed_client')
+    elif status_filter == 'closed':
+        qs = qs.filter(status__in=_FW_TRULY_CLOSED)
+    elif status_filter != 'all':
+        qs = qs.filter(status=status_filter)
+    if search_q:
+        qs = qs.filter(
+            Q(order_number__icontains=search_q)
+            | Q(mobile__icontains=search_q)
+            | Q(area__icontains=search_q)
+        )
+    return qs
+
+
 @login_required
 def field_work_supervisor_orders(request, pk):
     from django.core.paginator import Paginator
@@ -2696,8 +2748,19 @@ def field_work_supervisor_orders(request, pk):
         new_sup_id    = (request.POST.get('new_supervisor_id') or '').strip()
         sf  = (request.POST.get('status_filter') or 'all').strip()
         q   = (request.POST.get('q') or '').strip()
+        qf  = (request.POST.get('quick') or '').strip()
+        take_count = _parse_take_count(request.POST.get('take_count'))
         try:
-            order_ids = [int(i) for i in order_ids_raw if i.strip()]
+            if take_count:
+                # "Select N": the first N active orders of the filtered list,
+                # in the order the page shows them (may span several pages).
+                order_ids = list(
+                    _filter_supervisor_orders(_supervisor_orders_qs(pk), qf, sf, q)
+                    .exclude(status__in=_FW_CLOSED_STATUSES)
+                    .values_list('pk', flat=True)[:take_count]
+                )
+            else:
+                order_ids = [int(i) for i in order_ids_raw if i.strip()]
             new_sup   = _fw_supervisor_users_qs().get(pk=int(new_sup_id))
             updated   = (
                 FieldWorkOrder.objects
@@ -2715,47 +2778,20 @@ def field_work_supervisor_orders(request, pk):
             updated = 0
         from urllib.parse import urlencode
         params = urlencode({k: v for k, v in {
-            'status': sf, 'q': q, 'reassigned': updated,
+            'status': sf, 'quick': qf, 'q': q, 'reassigned': updated,
         }.items() if v})
         return redirect(
             reverse('field_work_supervisor_orders', kwargs={'pk': pk}) + f'?{params}'
         )
 
-    qs = (
-        FieldWorkOrder.objects
-        .filter(Q(assigned_supervisor_id=pk) | Q(received_by_id=pk))
-        .only(
-            'id', 'order_number', 'customer_name', 'site_name',
-            'area', 'mobile', 'status', 'request_date', 'work_date',
-            'assigned_at', 'received_at', 'created_at', 'source',
-        )
-        .order_by('-created_at', '-pk')
+    qs = _supervisor_orders_qs(pk).only(
+        'id', 'order_number', 'customer_name', 'site_name',
+        'area', 'mobile', 'status', 'request_date', 'work_date',
+        'assigned_at', 'received_at', 'created_at', 'source',
     )
 
-    if quick_filter == 'today':
-        today = timezone.localdate()
-        qs = qs.filter(Q(request_date=today) | Q(request_date__isnull=True, created_at__date=today))
-    elif quick_filter == 'new':
-        qs = qs.filter(status__in=['new', 'supervisor_assigned'])
-    elif quick_filter == 'received':
-        qs = qs.filter(status__in=['supervisor_assigned', 'order_received'])
-    elif quick_filter == 'completed':
-        qs = qs.filter(status='completed')
-    elif quick_filter == 'closed':
-        qs = qs.filter(status__in=_FW_TRULY_CLOSED)
-    elif quick_filter == 'postponed':
-        qs = qs.filter(status='postponed_client')
-    elif status_filter == 'closed':
-        qs = qs.filter(status__in=_FW_TRULY_CLOSED)
-    elif status_filter != 'all':
-        qs = qs.filter(status=status_filter)
-    if search_q:
-        from django.db.models import Q as _Q
-        qs = qs.filter(
-            _Q(order_number__icontains=search_q)
-            | _Q(mobile__icontains=search_q)
-            | _Q(area__icontains=search_q)
-        )
+    qs = _filter_supervisor_orders(qs, quick_filter, status_filter, search_q)
+    active_filtered_count = qs.exclude(status__in=_FW_CLOSED_STATUSES).count()
 
     counts = (
         FieldWorkOrder.objects
@@ -2767,7 +2803,7 @@ def field_work_supervisor_orders(request, pk):
     active_count = sum(v for s, v in status_counts.items() if s not in _FW_CLOSED_STATUSES)
     closed_count = total - active_count
 
-    paginator = Paginator(qs, 30)
+    paginator = Paginator(qs, SUPERVISOR_ORDERS_PAGE_SIZE)
     page_obj  = paginator.get_page(request.GET.get('page', 1))
 
     try:
@@ -2792,4 +2828,5 @@ def field_work_supervisor_orders(request, pk):
         'reassigned':  reassigned,
         'search_q':    search_q,
         'quick_filter': quick_filter,
+        'active_filtered_count': active_filtered_count,
     })

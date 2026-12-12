@@ -80,6 +80,10 @@ input[type=checkbox]:disabled{cursor:default;opacity:.35;}
 .bulk-btn:disabled{opacity:.45;cursor:default;}
 .bulk-cancel{background:none;border:none;color:rgba(255,255,255,.6);font-size:20px;cursor:pointer;padding:0 4px;line-height:1;}
 .bulk-cancel:hover{color:#fff;}
+.take-n{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2);font-weight:600;margin-inline-start:8px;padding-inline-start:12px;border-inline-start:1.5px solid var(--border);}
+.take-n input{width:76px;padding:5px 8px;border:1.5px solid var(--border);border-radius:6px;font-family:inherit;font-size:13px;}
+.take-n button{padding:5px 12px;border-radius:6px;border:none;background:var(--accent);color:#fff;font-weight:700;font-size:12.5px;font-family:inherit;cursor:pointer;}
+.take-n-hint{font-size:11.5px;color:var(--ink-3);font-weight:500;}
 
 @media(max-width:700px){
   .table-wrap{display:none;}
@@ -217,6 +221,13 @@ input[type=checkbox]:disabled{cursor:default;opacity:.35;}
     <label for="sel-all" style="font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer;margin:0;">
       <span class="t-ar">تحديد كل النشطة</span><span class="t-en">Select all active</span>
     </label>
+    <span class="take-n">
+      <label for="take-n-inp"><span class="t-ar">أو حدد عدداً:</span><span class="t-en">or select a number:</span></label>
+      <input type="number" id="take-n-inp" min="1" max="{{ active_filtered_count }}" inputmode="numeric"
+             placeholder="20" onkeydown="if(event.key==='Enter'){event.preventDefault();selectFirstN();}">
+      <button type="button" onclick="selectFirstN()"><span class="t-ar">تحديد</span><span class="t-en">Select</span></button>
+      <span class="take-n-hint"><span class="t-ar">من أصل {{ active_filtered_count }} طلب نشط</span><span class="t-en">of {{ active_filtered_count }} active</span></span>
+    </span>
     <span id="sel-count" style="font-size:12px;color:var(--ink-3);margin-inline-start:auto;">
       <span class="t-ar">0 محدد</span><span class="t-en"> selected</span>
     </span>
@@ -246,7 +257,7 @@ input[type=checkbox]:disabled{cursor:default;opacity:.35;}
           {% if can_admin %}
           <td class="cb-col">
             {% if order.status not in closed_statuses %}
-            <input type="checkbox" class="order-cb" data-id="{{ order.pk }}" onchange="onCheck()">
+            <input type="checkbox" class="order-cb" data-id="{{ order.pk }}">
             {% endif %}
           </td>
           {% endif %}
@@ -290,7 +301,7 @@ input[type=checkbox]:disabled{cursor:default;opacity:.35;}
       <div class="fw-card-top">
         <div style="display:flex;align-items:center;gap:8px;">
           {% if order.status not in closed_statuses and can_admin %}
-          <input type="checkbox" class="order-cb" data-id="{{ order.pk }}" onclick="event.stopPropagation()" onchange="onCheck()">
+          <input type="checkbox" class="order-cb" data-id="{{ order.pk }}" onclick="event.stopPropagation()">
           {% endif %}
           <span class="fw-card-num">{{ order.order_number|default:order.pk }}</span>
         </div>
@@ -376,6 +387,8 @@ input[type=checkbox]:disabled{cursor:default;opacity:.35;}
   <input type="hidden" name="action" value="bulk_reassign">
   <input type="hidden" name="status_filter" value="{{ status_filter }}">
   <input type="hidden" name="q" value="{{ search_q }}">
+  <input type="hidden" name="quick" value="{{ quick_filter }}">
+  <input type="hidden" name="take_count" id="take-count" value="">
   <div id="order-ids-container"></div>
   <div class="bulk-bar" id="bulk-bar">
     <span class="bulk-count" id="bulk-count">0</span>
@@ -405,58 +418,99 @@ document.documentElement.addEventListener('attr-changed', function(){
   _lang = document.documentElement.getAttribute('data-lang') || 'ar';
 });
 
-function onCheck() {
-  var cbs = document.querySelectorAll('.order-cb');
-  var checked = document.querySelectorAll('.order-cb:checked');
-  var n = checked.length;
+var ACTIVE_FILTERED = {{ active_filtered_count|default:0 }};
+var takeCount = 0;  // > 0: "select N" reaching past this page
 
-  // style rows
-  cbs.forEach(function(cb){
+// Each order has two checkboxes (table row + mobile card): work with ids.
+function pageIds() {
+  var seen = {}, ids = [];
+  document.querySelectorAll('.order-cb').forEach(function(cb){
+    if (!seen[cb.dataset.id]) { seen[cb.dataset.id] = 1; ids.push(cb.dataset.id); }
+  });
+  return ids;
+}
+function checkedIds() {
+  var seen = {}, ids = [];
+  document.querySelectorAll('.order-cb:checked').forEach(function(cb){
+    if (!seen[cb.dataset.id]) { seen[cb.dataset.id] = 1; ids.push(cb.dataset.id); }
+  });
+  return ids;
+}
+function setChecked(id, on) {
+  document.querySelectorAll('.order-cb[data-id="' + id + '"]').forEach(function(cb){ cb.checked = on; });
+}
+
+function onCheck(ev) {
+  if (ev && ev.target && ev.target.classList.contains('order-cb')) {
+    setChecked(ev.target.dataset.id, ev.target.checked);  // keep the twin in step
+    takeCount = 0;  // a manual change ends "select N"
+  }
+  var ids = pageIds();
+  var n = takeCount || checkedIds().length;
+
+  document.querySelectorAll('.order-cb').forEach(function(cb){
     var row = document.getElementById('tr-' + cb.dataset.id) || document.getElementById('card-' + cb.dataset.id);
     if (row) row.classList.toggle('selected', cb.checked);
   });
 
-  // sel-all state
   var selAll = document.getElementById('sel-all');
-  if (selAll) selAll.checked = cbs.length > 0 && n === cbs.length;
+  if (selAll) selAll.checked = !takeCount && ids.length > 0 && checkedIds().length === ids.length;
 
-  // count display
+  var label = n + ' ' + T('محدد', 'selected');
+  if (takeCount && takeCount > ids.length) label += T(' (يشمل الصفحات التالية)', ' (includes next pages)');
   var countEl = document.getElementById('sel-count');
-  if (countEl) countEl.textContent = n + ' ' + T('محدد', 'selected');
+  if (countEl) countEl.textContent = label;
 
-  // bulk bar
   var bar = document.getElementById('bulk-bar');
-  var countBadge = document.getElementById('bulk-count');
-  var submitBtn  = document.getElementById('bulk-submit');
-  var supSel     = document.getElementById('bulk-sup');
-
+  var submitBtn = document.getElementById('bulk-submit');
+  var supSel = document.getElementById('bulk-sup');
   if (n > 0) {
     bar.classList.add('visible');
-    countBadge.textContent = n + ' ' + T('محدد', 'selected');
+    document.getElementById('bulk-count').textContent = label;
     submitBtn.disabled = !supSel.value;
   } else {
     bar.classList.remove('visible');
   }
 }
 
+document.addEventListener('change', function(ev){
+  if (ev.target.classList && ev.target.classList.contains('order-cb')) onCheck(ev);
+});
+
 document.getElementById('bulk-sup').addEventListener('change', function(){
-  var n = document.querySelectorAll('.order-cb:checked').length;
+  var n = takeCount || checkedIds().length;
   document.getElementById('bulk-submit').disabled = !this.value || n === 0;
 });
 
 function selectAll(masterCb) {
-  document.querySelectorAll('.order-cb').forEach(function(cb){
-    cb.checked = masterCb.checked;
-  });
+  takeCount = 0;
+  document.querySelectorAll('.order-cb').forEach(function(cb){ cb.checked = masterCb.checked; });
+  onCheck();
+}
+
+// Select the first N active orders of the filtered list, in page order.
+function selectFirstN() {
+  var inp = document.getElementById('take-n-inp');
+  var n = parseInt(inp.value, 10);
+  if (!n || n < 1) { inp.focus(); return; }
+  if (n > ACTIVE_FILTERED) {
+    n = ACTIVE_FILTERED;
+    inp.value = n;
+  }
+  var ids = pageIds();
+  ids.forEach(function(id, i){ setChecked(id, i < n); });
+  // Beyond this page the server picks the rest with the same filters.
+  takeCount = n > ids.length ? n : 0;
   onCheck();
 }
 
 function toggleCard(card, id) {
   var cb = card.querySelector('.order-cb');
-  if (cb) { cb.checked = !cb.checked; onCheck(); }
+  if (cb) { setChecked(id, !cb.checked); takeCount = 0; onCheck(); }
 }
 
 function clearSelection() {
+  takeCount = 0;
   document.querySelectorAll('.order-cb').forEach(function(cb){ cb.checked = false; });
   var selAll = document.getElementById('sel-all');
   if (selAll) selAll.checked = false;
@@ -464,19 +518,23 @@ function clearSelection() {
 }
 
 function prepareSubmit() {
-  var ids = Array.from(document.querySelectorAll('.order-cb:checked')).map(function(cb){ return cb.dataset.id; });
-  if (!ids.length) return false;
+  var ids = checkedIds();
+  var n = takeCount || ids.length;
+  if (!n) return false;
   var sup = document.getElementById('bulk-sup');
   var supName = sup.options[sup.selectedIndex] ? sup.options[sup.selectedIndex].text.trim() : '?';
-  if (!confirm(T('إعادة تعيين ' + ids.length + ' أمر للمراقب "' + supName + '"؟',
-                  'Reassign ' + ids.length + ' order(s) to "' + supName + '"?'))) return false;
+  if (!confirm(T('إعادة تعيين ' + n + ' أمر للمراقب "' + supName + '"؟',
+                  'Reassign ' + n + ' order(s) to "' + supName + '"?'))) return false;
+  document.getElementById('take-count').value = takeCount ? String(takeCount) : '';
   var container = document.getElementById('order-ids-container');
   container.innerHTML = '';
-  ids.forEach(function(id){
-    var inp = document.createElement('input');
-    inp.type = 'hidden'; inp.name = 'order_ids'; inp.value = id;
-    container.appendChild(inp);
-  });
+  if (!takeCount) {
+    ids.forEach(function(id){
+      var inp = document.createElement('input');
+      inp.type = 'hidden'; inp.name = 'order_ids'; inp.value = id;
+      container.appendChild(inp);
+    });
+  }
   return true;
 }
 </script>
