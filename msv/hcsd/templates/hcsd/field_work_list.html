@@ -130,6 +130,12 @@ td{padding:10px 12px;vertical-align:middle;text-align:start;}
 
 /* Checkbox col */
 .chk-col{width:36px;text-align:center;}
+.fw-count-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;}
+.fw-count-row .fw-count{margin-bottom:0;}
+.fw-take-n{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;font-weight:600;color:var(--ink-2);background:#fff;border:1.5px solid var(--border);border-radius:8px;padding:5px 10px;}
+.fw-take-n input{width:80px;padding:5px 8px;border:1.5px solid var(--border);border-radius:6px;font-family:inherit;font-size:13px;}
+.fw-take-n button{padding:5px 14px;border-radius:6px;border:none;background:var(--accent);color:#fff;font-weight:700;font-size:12.5px;font-family:inherit;cursor:pointer;}
+.fw-take-n-hint{font-size:11.5px;color:var(--ink-4);font-weight:500;}
 input[type=checkbox].fw-chk{width:15px;height:15px;cursor:pointer;accent-color:var(--accent);}
 tr.row-selected{background:#eff6ff !important;}
 .order-row{user-select:none;}
@@ -263,7 +269,17 @@ tr.row-selected{background:#eff6ff !important;}
     </div>
   </form>
 
-  <div class="fw-count">{{ total_count }} <span class="t-ar">نتيجة — صفحة</span><span class="t-en">results — Page</span> {{ page_obj.number }} <span class="t-ar">من</span><span class="t-en">of</span> {{ page_obj.paginator.num_pages }}</div>
+  <div class="fw-count-row">
+    <div class="fw-count">{{ total_count }} <span class="t-ar">نتيجة — صفحة</span><span class="t-en">results — Page</span> {{ page_obj.number }} <span class="t-ar">من</span><span class="t-en">of</span> {{ page_obj.paginator.num_pages }}</div>
+    {% if can_assign and page_obj.object_list %}
+    <div class="fw-take-n">
+      <label for="takeNInp"><span class="t-ar">تحديد عدد من الطلبات:</span><span class="t-en">Select a number of orders:</span></label>
+      <input type="number" id="takeNInp" min="1" max="{{ page_obj.object_list|length }}" inputmode="numeric" placeholder="العدد">
+      <button type="button" id="takeNBtn"><span class="t-ar">تحديد</span><span class="t-en">Select</span></button>
+      <span class="fw-take-n-hint"><span class="t-ar">من أول الصفحة (حتى {{ page_obj.object_list|length }})</span><span class="t-en">from the top of this page (up to {{ page_obj.object_list|length }})</span></span>
+    </div>
+    {% endif %}
+  </div>
 
   {% if page_obj.object_list %}
   <div class="fw-table-wrap">
@@ -544,6 +560,25 @@ tr.row-selected{background:#eff6ff !important;}
       updateBar();
     });
   });
+
+  // Select the first N orders of this page (the user picks N each time).
+  var takeInp = document.getElementById('takeNInp');
+  var takeBtn = document.getElementById('takeNBtn');
+  function selectFirstN(){
+    var rows = document.querySelectorAll('.row-chk');
+    var n = parseInt(takeInp.value, 10);
+    if(!n || n < 1){ takeInp.focus(); return; }
+    if(n > rows.length){ n = rows.length; takeInp.value = n; }
+    rows.forEach(function(c, i){ c.checked = i < n; });
+    if(chkAll) chkAll.checked = n === rows.length;
+    updateBar();
+  }
+  if(takeBtn && takeInp){
+    takeBtn.addEventListener('click', selectFirstN);
+    takeInp.addEventListener('keydown', function(e){
+      if(e.key === 'Enter'){ e.preventDefault(); selectFirstN(); }
+    });
+  }
 
   // Single click on row → toggle checkbox; double click → open order
   document.querySelectorAll('.order-row').forEach(function(tr){

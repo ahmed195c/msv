@@ -222,9 +222,9 @@ input[type=checkbox]:disabled{cursor:default;opacity:.35;}
       <span class="t-ar">تحديد كل النشطة</span><span class="t-en">Select all active</span>
     </label>
     <span class="take-n">
-      <label for="take-n-inp"><span class="t-ar">أو حدد عدداً:</span><span class="t-en">or select a number:</span></label>
+      <label for="take-n-inp"><span class="t-ar">أو اكتب عدد الطلبات:</span><span class="t-en">or select a number:</span></label>
       <input type="number" id="take-n-inp" min="1" max="{{ active_filtered_count }}" inputmode="numeric"
-             placeholder="20" onkeydown="if(event.key==='Enter'){event.preventDefault();selectFirstN();}">
+             placeholder="العدد" onkeydown="if(event.key==='Enter'){event.preventDefault();selectFirstN();}">
       <button type="button" onclick="selectFirstN()"><span class="t-ar">تحديد</span><span class="t-en">Select</span></button>
       <span class="take-n-hint"><span class="t-ar">من أصل {{ active_filtered_count }} طلب نشط</span><span class="t-en">of {{ active_filtered_count }} active</span></span>
     </span>
