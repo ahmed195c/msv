@@ -113,28 +113,155 @@
 .info-value a { color: var(--accent); font-weight: 600; text-decoration: none; }
 .info-value a:hover { text-decoration: underline; }
 
-/* ── Permit cards (3-col) ── */
-.permits-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
-.p-card {
-  background: #fff; border: 1.5px solid var(--border);
-  border-radius: 10px; overflow: hidden;
-  display: flex; flex-direction: column;
+/* ── Permit cards: each permit as a small copy of the printed permit ── */
+.permits-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.pc {
+  --pc-tone: #15803d; --pc-tone-bg: #dcfce7; --pc-tone-ink: #166534;
+  display: flex; flex-direction: column; gap: 10px; min-width: 0;
 }
-.p-card__head {
-  padding: 10px 14px; border-bottom: 1.5px solid var(--border);
-  background: var(--surface-2);
+.pc--active   { --pc-tone: #15803d; --pc-tone-bg: #dcfce7; --pc-tone-ink: #166534; }
+.pc--expiring { --pc-tone: #d97706; --pc-tone-bg: #fef3c7; --pc-tone-ink: #92400e; }
+.pc--expired  { --pc-tone: #dc2626; --pc-tone-bg: #fee2e2; --pc-tone-ink: #991b1b; }
+.pc--none     { --pc-tone: #94a3b8; --pc-tone-bg: #f1f5f9; --pc-tone-ink: #64748b; }
+.pc__label { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.pc__pill { font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--pc-tone-bg); color: var(--pc-tone-ink); }
+
+.pc-doc {
+  position: relative; display: block; overflow: hidden;
+  background: #fff; color: #1f2937; text-decoration: none;
+  border: 1px solid #d9dcd3; border-top: 4px solid #5b7f3a; border-radius: 6px;
+  padding: 12px 14px 10px;
+  box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 6px 16px -8px rgba(15,23,42,.18);
+  transition: transform .15s, box-shadow .15s;
+}
+a.pc-doc:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(15,23,42,.08), 0 12px 24px -10px rgba(15,23,42,.28); }
+.pc-doc__head { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid #e5e7eb; }
+.pc-doc__head img { width: 30px; height: 30px; object-fit: contain; flex-shrink: 0; }
+.pc-doc__org { display: flex; flex-direction: column; line-height: 1.35; min-width: 0; }
+.pc-doc__org strong { font-size: 12px; color: #3f5f27; }
+.pc-doc__org span { font-size: 10px; color: #8a6d3b; }
+.pc-doc__no { margin-inline-start: auto; text-align: center; line-height: 1.2; border: 1px solid #e5e7eb; border-radius: 5px; padding: 3px 8px; }
+.pc-doc__no span { display: block; font-size: 9px; color: #6b7280; }
+.pc-doc__no strong { font-family: var(--mono); font-size: 15px; color: #111827; }
+.pc-doc__title {
+  margin: 10px 0 8px; text-align: center; font-size: 12.5px; font-weight: 700; line-height: 1.5;
+  padding: 4px 6px; border: 1px solid #9ca3af; border-bottom-width: 3px; border-left-width: 3px; border-color: #4b5563;
+}
+.pc-doc__rows { margin: 0; display: flex; flex-direction: column; }
+.pc-doc__rows > div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 2px; border-bottom: 1px dashed #e5e7eb; font-size: 12px; }
+.pc-doc__rows > div:last-child { border-bottom: 0; }
+.pc-doc__rows dt { color: #6b7280; }
+.pc-doc__rows dd { margin: 0; font-weight: 700; color: #111827; font-size: 12.5px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pc-doc__rows dd.num { font-family: var(--mono); font-size: 12px; }
+.pc-doc__foot {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 6px; padding-top: 8px; border-top: 1px solid #e5e7eb;
+  font-size: 10px; color: #6b7280;
 }
-.p-card__type { font-size: 11px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
-.p-card__body { padding: 14px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
-.p-card__meta { font-size: 12.5px; color: var(--ink-3); }
-.p-card__meta strong { color: var(--ink-1); font-family: var(--mono); font-size: 12px; }
-.p-card__actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; }
-.p-card__actions .btn-primary {
-  flex: 1; justify-content: center;
-  padding: 10px 16px; font-size: 14px; font-weight: 700; border-radius: 8px;
+.pc-doc__stamp {
+  display: inline-block; transform: rotate(-8deg); margin-inline-end: 4px;
+  border: 2.5px double var(--pc-tone); color: var(--pc-tone); border-radius: 6px;
+  padding: 2px 12px; font-size: 15px; font-weight: 800; opacity: .78; letter-spacing: .02em;
+  background: rgba(255,255,255,.65); pointer-events: none;
 }
-.p-card__meta { font-size: 13px; color: var(--ink-3); }
+.pc-doc--empty {
+  border: 1.5px dashed #cbd5e1; border-top: 1.5px dashed #cbd5e1; box-shadow: none; background: #f8fafc;
+  min-height: 178px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  color: #94a3b8; font-size: 12.5px; text-align: center;
+}
+
+.pc__validity { display: flex; flex-direction: column; gap: 5px; }
+.pc__bar { height: 6px; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
+.pc__bar span { display: block; height: 100%; border-radius: inherit; background: var(--pc-tone); }
+.pc__days { font-size: 12px; color: var(--ink-3); }
+.pc__days strong { color: var(--pc-tone-ink); font-size: 13px; }
+
+.pc__actions { display: flex; gap: 8px; margin-top: auto; }
+.pc-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 8px 12px; border-radius: 8px; border: 1.5px solid var(--border); background: #fff;
+  color: var(--ink-2); font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap;
+}
+.pc-btn:hover { border-color: var(--accent); color: var(--accent); }
+.pc-btn--primary { flex: 1; background: var(--accent); border-color: var(--accent); color: #fff; }
+.pc-btn--primary:hover { color: #fff; filter: brightness(1.08); }
+
+/* ── Requests in progress ── */
+.card-header .sec-count { font-size: 12px; font-weight: 700; color: var(--ink-3); background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 1px 9px; }
+.mono { font-family: var(--mono); }
+.rq-list { display: flex; flex-direction: column; gap: 10px; }
+.rq {
+  --rq-tone: #0e7490; --rq-tone-bg: #e0f2f7;
+  display: flex; align-items: center; gap: 16px;
+  border: 1.5px solid var(--border); border-inline-start: 4px solid var(--rq-tone);
+  border-radius: 10px; padding: 12px 14px; background: #fff;
+}
+.rq--payment { --rq-tone: #d97706; --rq-tone-bg: #fef3c7; }
+.rq--problem { --rq-tone: #dc2626; --rq-tone-bg: #fee2e2; }
+.rq__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.rq__title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rq__name { font-size: 14px; font-weight: 700; color: var(--ink-1); }
+.rq__status { font-size: 11.5px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--rq-tone-bg); color: var(--rq-tone); }
+.rq__meta { font-size: 12px; color: var(--ink-3); display: flex; gap: 6px; flex-wrap: wrap; }
+.rq__meta strong { color: var(--ink-1); }
+.rq__side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
+.rq__side .pc-btn--primary { flex: none; min-width: 96px; }
+.rq__stage { font-size: 11.5px; color: var(--ink-3); font-weight: 600; }
+.rq-steps { list-style: none; margin: 4px 0 0; padding: 0; display: flex; }
+.rq-step { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.rq-step + .rq-step::before {
+  content: ""; position: absolute; top: 10px; right: calc(-50% + 12px); left: calc(50% + 12px);
+  height: 2px; background: #e5e7eb;
+}
+.rq-step--done + .rq-step::before, .rq-step--done + .rq-step--current::before { background: #16a34a; }
+.rq-step__dot {
+  width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 11px; font-weight: 700; border: 2px solid #d1d5db; color: #9ca3af; background: #fff; position: relative; z-index: 1;
+}
+.rq-step--done .rq-step__dot { background: #16a34a; border-color: #16a34a; color: #fff; }
+.rq-step--current .rq-step__dot { border-color: var(--rq-tone); color: var(--rq-tone); box-shadow: 0 0 0 4px var(--rq-tone-bg); }
+.rq-step__label { font-size: 10.5px; color: #9ca3af; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.rq-step--done .rq-step__label { color: #16a34a; }
+.rq-step--current .rq-step__label { color: var(--rq-tone); font-weight: 700; }
+.empty-note { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 18px; color: var(--ink-4); font-size: 13.5px; background: var(--surface-2); border: 1.5px dashed var(--border); border-radius: 10px; }
+
+/* ── Issued permits archive ── */
+.ar-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.ar-chip { font-family: inherit; font-size: 12.5px; font-weight: 600; padding: 5px 12px; border-radius: 999px; border: 1.5px solid var(--border); background: #fff; color: var(--ink-2); cursor: pointer; }
+.ar-chip:hover { border-color: var(--accent); color: var(--accent); }
+.ar-chip.is-on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ar-list { display: flex; flex-direction: column; gap: 8px; }
+.ar { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: 10px; background: #fff; }
+.ar[hidden] { display: none; }
+.ar:hover { border-color: #cbd5e1; box-shadow: 0 4px 14px -8px rgba(15,23,42,.25); }
+.ar__icon { width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0; }
+.ar__icon--pest_control { background: #ecfdf5; color: #047857; }
+.ar__icon--pesticide_transport { background: #eff6ff; color: #1d4ed8; }
+.ar__icon--waste_disposal { background: #fff7ed; color: #c2410c; }
+.ar__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ar__title { font-size: 13.5px; font-weight: 700; color: var(--ink-1); }
+.ar__period { font-size: 12px; color: var(--ink-3); display: flex; align-items: center; gap: 6px; }
+.ar__arrow { color: var(--ink-4); }
+.ar__bar { max-width: 220px; height: 4px; }
+.ar__no { text-align: center; line-height: 1.2; min-width: 56px; }
+.ar__no span { display: block; font-size: 10px; color: var(--ink-4); }
+.ar__no strong { font-size: 14px; color: var(--ink-1); }
+.ar .pc__pill { min-width: 84px; text-align: center; }
+.ar__actions { display: flex; gap: 6px; }
+.ar__actions .pc-btn--primary { flex: none; min-width: 72px; }
+.pc-btn--icon { padding: 8px 10px; }
+
+@media (max-width: 760px) {
+  .rq { flex-direction: column; align-items: stretch; }
+  .rq__side { flex-direction: row; justify-content: space-between; align-items: center; }
+  .rq-step__label { display: none; }
+  .ar { flex-wrap: wrap; }
+  .ar__main { flex-basis: calc(100% - 52px); }
+  .ar__actions { margin-inline-start: auto; }
+}
+
+@media (max-width: 980px) { .permits-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .permits-grid { grid-template-columns: 1fr; } }
 
 /* ── Tables ── */
 .tbl-wrap { border-radius: 8px; overflow: hidden; border: 1.5px solid var(--border); overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -503,6 +630,20 @@
         <input type="hidden" name="latitude"  id="loc-lat-inp">
         <input type="hidden" name="longitude" id="loc-lng-inp">
 
+        {% if desktop_mode %}
+        {# Desktop: the PC's own GPS position is the office, not the company. #}
+        <div style="margin-bottom:14px;padding:14px;background:#e6f2f4;border:1.5px solid #a9d3db;border-radius:9px;">
+          <label for="loc-paste-inp" style="display:block;font-size:12px;font-weight:700;color:#0b5568;margin-bottom:8px;">رابط الموقع على خرائط Google أو الإحداثيات</label>
+          <input type="text" id="loc-paste-inp" dir="ltr" autocomplete="off"
+            placeholder="https://www.google.com/maps/... أو 25.346200, 55.420900"
+            style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #a9d3db;border-radius:8px;font-family:var(--mono);font-size:13px;background:#fff;">
+          <div id="loc-status" style="font-size:12.5px;font-weight:600;margin-top:8px;color:#41576f;">افتح موقع الشركة في خرائط Google، ثم انسخ الرابط من شريط العنوان والصقه هنا.</div>
+          <div id="loc-coords-wrap" style="display:none;margin-top:10px;padding:8px 12px;background:#fff;border:1.5px solid #a9d3db;border-radius:7px;">
+            <div id="loc-coords-text" style="font-family:var(--mono);font-size:12.5px;color:#0b5568;margin-bottom:4px;"></div>
+            <a id="loc-maps-link" href="#" target="_blank" rel="noopener" style="font-size:12px;color:var(--accent);">عرض على خرائط Google ↗</a>
+          </div>
+        </div>
+        {% else %}
         <div style="margin-bottom:14px;padding:14px;background:#e6f2f4;border:1.5px solid #a9d3db;border-radius:9px;">
           <div style="font-size:12px;font-weight:700;color:#0b5568;margin-bottom:10px;">تحديد الموقع عبر GPS</div>
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -518,6 +659,7 @@
             <a id="loc-maps-link" href="#" target="_blank" rel="noopener" style="font-size:12px;color:var(--accent);">عرض على خرائط Google ↗</a>
           </div>
         </div>
+        {% endif %}
 
         <div class="form-grid" style="margin-bottom:14px;">
           <div class="form-field">
@@ -592,143 +734,131 @@
     <div class="card-header"><h2>التصاريح السارية</h2></div>
     <div class="card-body">
       <div class="permits-grid">
-
-        {% with permit=display_pest_permit %}
-        <div class="p-card">
-          <div class="p-card__head">
-            <span class="p-card__type">تصريح النشاط</span>
-            {% if active_pest_permit %}<span class="badge badge-ok">ساري</span>
-            {% elif permit %}<span class="badge badge-exp">منتهي</span>
-            {% else %}<span style="font-size:12px;color:var(--ink-4);">لا يوجد</span>{% endif %}
-          </div>
-          <div class="p-card__body">
-            {% if permit %}
-              {% if permit.permit_no %}<div class="p-card__meta">رقم التصريح: <strong>{{ permit.permit_no }}</strong></div>{% endif %}
-              {% if permit.issue_date %}<div class="p-card__meta">تاريخ الإصدار: {{ permit.issue_date|date:"d/m/Y" }}</div>{% endif %}
-              <div class="p-card__meta">تاريخ الانتهاء: {{ permit.dateOfExpiry|date:"d/m/Y"|default:"غير محدد" }}</div>
-              <div class="p-card__actions">
-                <a class="btn btn-primary btn-sm" href="{% url 'pest_control_permit_view' permit.id %}">عرض</a>
-                {% if not active_pest_permit %}<a class="btn btn-outline btn-sm" href="{% url 'pest_control_permit' %}?company_id={{ company.id }}">+ جديد</a>{% endif %}
-              </div>
-            {% else %}
-              <div class="p-card__actions">
-                <a class="btn btn-outline btn-sm" href="{% url 'pest_control_permit' %}?company_id={{ company.id }}">+ إنشاء تصريح</a>
-              </div>
-            {% endif %}
-          </div>
-        </div>
-        {% endwith %}
-
-        {% with permit=display_vehicle_permit %}
-        <div class="p-card">
-          <div class="p-card__head">
-            <span class="p-card__type">تصريح المركبة</span>
-            {% if active_vehicle_permit %}<span class="badge badge-ok">ساري</span>
-            {% elif permit %}<span class="badge badge-exp">منتهي</span>
-            {% else %}<span style="font-size:12px;color:var(--ink-4);">لا يوجد</span>{% endif %}
-          </div>
-          <div class="p-card__body">
-            {% if permit %}
-              {% if permit.permit_no %}<div class="p-card__meta">رقم التصريح: <strong>{{ permit.permit_no }}</strong></div>{% endif %}
-              {% if permit.issue_date %}<div class="p-card__meta">تاريخ الإصدار: {{ permit.issue_date|date:"d/m/Y" }}</div>{% endif %}
-              <div class="p-card__meta">تاريخ الانتهاء: {{ permit.dateOfExpiry|date:"d/m/Y"|default:"غير محدد" }}</div>
-              <div class="p-card__actions">
-                <a class="btn btn-primary btn-sm" href="{% url 'vehicle_permit_detail' permit.id %}">عرض</a>
-                {% if not active_vehicle_permit %}<a class="btn btn-outline btn-sm" href="{% url 'vehicle_permit' %}?company_id={{ company.id }}">+ جديد</a>{% endif %}
-              </div>
-            {% else %}
-              <div class="p-card__actions">
-                <a class="btn btn-outline btn-sm" href="{% url 'vehicle_permit' %}?company_id={{ company.id }}">+ إنشاء تصريح</a>
-              </div>
-            {% endif %}
-          </div>
-        </div>
-        {% endwith %}
-
-        {% with permit=display_waste_permit %}
-        <div class="p-card">
-          <div class="p-card__head">
-            <span class="p-card__type">تصريح النفايات</span>
-            {% if active_waste_permit %}<span class="badge badge-ok">ساري</span>
-            {% elif permit %}<span class="badge badge-exp">منتهي</span>
-            {% else %}<span style="font-size:12px;color:var(--ink-4);">لا يوجد</span>{% endif %}
-          </div>
-          <div class="p-card__body">
-            {% if permit %}
-              {% if permit.permit_no %}<div class="p-card__meta">رقم التصريح: <strong>{{ permit.permit_no }}</strong></div>{% endif %}
-              {% if permit.issue_date %}<div class="p-card__meta">تاريخ الإصدار: {{ permit.issue_date|date:"d/m/Y" }}</div>{% endif %}
-              <div class="p-card__meta">تاريخ الانتهاء: {{ permit.dateOfExpiry|date:"d/m/Y"|default:"غير محدد" }}</div>
-              <div class="p-card__actions">
-                <a class="btn btn-primary btn-sm" href="{% url 'waste_permit_detail' permit.id %}">عرض</a>
-                {% if not active_waste_permit %}<a class="btn btn-outline btn-sm" href="{% url 'waste_permit' %}?company_id={{ company.id }}">+ جديد</a>{% endif %}
-              </div>
-            {% else %}
-              <div class="p-card__actions">
-                <a class="btn btn-outline btn-sm" href="{% url 'waste_permit' %}?company_id={{ company.id }}">+ إنشاء تصريح</a>
-              </div>
-            {% endif %}
-          </div>
-        </div>
-        {% endwith %}
-
+        {% for card in permit_cards %}{% include "hcsd/_permit_card.html" %}{% endfor %}
       </div>
     </div>
   </div>
 
   {# ── الطلبات قيد التنفيذ ── #}
   <div class="card">
-    <div class="card-header"><h2>الطلبات قيد التنفيذ</h2></div>
+    <div class="card-header">
+      <h2>الطلبات قيد التنفيذ</h2>
+      {% if request_rows %}<span class="sec-count">{{ request_rows|length }}</span>{% endif %}
+    </div>
     <div class="card-body">
-      {% if pending_permits_list %}
-        <div class="tbl-wrap">
-          <table class="cd-tbl">
-            <thead><tr><th>نوع التصريح</th><th>تاريخ الإنشاء</th><th>رقم الدفع</th><th>الحالة</th><th></th></tr></thead>
-            <tbody>
-              {% for permit in pending_permits_list %}
-              <tr>
-                <td>{{ permit.permit_label_ar }}</td>
-                <td>{{ permit.dateOfCreation|date:"d/m/Y"|default:"—" }}</td>
-                <td>{{ permit.PaymentNumber|default:"—" }}</td>
-                <td>{{ permit.status_label_ar }}</td>
-                <td><a class="btn btn-primary btn-sm" href="{{ permit.primary_action_url }}">متابعة</a></td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+      {% if request_rows %}
+        <div class="rq-list">
+          {% for row in request_rows %}
+          <div class="rq rq--{{ row.tone }}">
+            <div class="rq__main">
+              <div class="rq__title">
+                <span class="rq__name">{{ row.permit.permit_label_ar }}</span>
+                <span class="rq__status">{{ row.permit.status_label_ar }}</span>
+              </div>
+              <div class="rq__meta">
+                <span>أُنشئ {{ row.permit.dateOfCreation|date:"d/m/Y"|default:"—" }}</span>
+                {% if row.days_open is not None %}<span>· منذ <strong>{{ row.days_open }}</strong> يوم</span>{% endif %}
+                {% if row.permit.PaymentNumber %}<span>· رقم الدفع <strong class="mono">{{ row.permit.PaymentNumber }}</strong></span>{% endif %}
+              </div>
+              {% if row.stages %}
+              <ol class="rq-steps" aria-label="مراحل الطلب: المرحلة {{ row.stage_no }} من {{ row.stage_total }}">
+                {% for st in row.stages %}
+                <li class="rq-step rq-step--{{ st.state }}">
+                  <span class="rq-step__dot">{% if st.state == 'done' %}✓{% else %}{{ forloop.counter }}{% endif %}</span>
+                  <span class="rq-step__label">{{ st.label }}</span>
+                </li>
+                {% endfor %}
+              </ol>
+              {% endif %}
+            </div>
+            <div class="rq__side">
+              {% if row.stage_no %}<span class="rq__stage">المرحلة {{ row.stage_no }} من {{ row.stage_total }}</span>{% endif %}
+              {% if row.permit.primary_action_url %}<a class="pc-btn pc-btn--primary" href="{{ row.permit.primary_action_url }}">متابعة</a>{% endif %}
+            </div>
+          </div>
+          {% endfor %}
         </div>
       {% else %}
-        <p class="muted">لا توجد طلبات جارية حالياً.</p>
+        <div class="empty-note">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          لا توجد طلبات جارية حالياً.
+        </div>
       {% endif %}
     </div>
   </div>
 
   {# ── أرشيف التصاريح المصدرة ── #}
   <div class="card">
-    <div class="card-header"><h2>أرشيف التصاريح المصدرة</h2></div>
+    <div class="card-header">
+      <h2>أرشيف التصاريح المصدرة</h2>
+      {% if archive_rows %}<span class="sec-count">{{ archive_rows|length }}</span>{% endif %}
+    </div>
     <div class="card-body">
-      {% if issued_archive %}
-        <div class="tbl-wrap">
-          <table class="cd-tbl">
-            <thead><tr><th>نوع التصريح</th><th>رقم التصريح</th><th>تاريخ الإصدار</th><th>تاريخ الانتهاء</th><th>الحالة</th><th></th></tr></thead>
-            <tbody>
-              {% for permit in issued_archive %}
-              <tr>
-                <td style="font-weight:600;color:var(--ink-1);">{{ permit.permit_label_ar }}</td>
-                <td style="font-family:var(--mono);font-size:12px;">{{ permit.permit_no|default:"—" }}</td>
-                <td>{{ permit.issue_date|date:"d/m/Y"|default:"—" }}</td>
-                <td>{{ permit.dateOfExpiry|date:"d/m/Y"|default:"—" }}</td>
-                <td>{% if permit.is_effective_active %}<span class="badge badge-ok">ساري</span>{% else %}<span class="badge badge-exp">منتهي</span>{% endif %}</td>
-                <td><a class="btn btn-primary btn-sm" href="{{ permit.primary_action_url }}">عرض</a></td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+      {% if archive_rows %}
+        <div class="ar-filters" role="tablist" aria-label="تصفية حسب نوع التصريح">
+          <button type="button" class="ar-chip is-on" data-kind="all">الكل</button>
+          <button type="button" class="ar-chip" data-kind="pest_control">تصريح النشاط</button>
+          <button type="button" class="ar-chip" data-kind="pesticide_transport">تصريح المركبة</button>
+          <button type="button" class="ar-chip" data-kind="waste_disposal">تصريح النفايات</button>
+        </div>
+        <div class="ar-list">
+          {% for row in archive_rows %}
+          <div class="ar pc--{{ row.state }}" data-kind="{{ row.kind }}">
+            <span class="ar__icon ar__icon--{{ row.kind }}" aria-hidden="true">
+              {% if row.kind == 'pesticide_transport' %}
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17h4V5H2v12h3"/><path d="M14 8h4l4 4v5h-3"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+              {% elif row.kind == 'waste_disposal' %}
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+              {% else %}
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+              {% endif %}
+            </span>
+            <div class="ar__main">
+              <div class="ar__title">{{ row.permit.permit_label_ar }}</div>
+              <div class="ar__period">
+                <span class="mono">{{ row.permit.issue_date|date:"d/m/Y"|default:"—" }}</span>
+                <span class="ar__arrow">←</span>
+                <span class="mono">{{ row.permit.dateOfExpiry|date:"d/m/Y"|default:"—" }}</span>
+              </div>
+              <div class="pc__bar ar__bar"><span style="width:{{ row.elapsed_pct }}%"></span></div>
+            </div>
+            <div class="ar__no"><span>رقم</span><strong class="mono">{{ row.permit.permit_no|default:"—" }}</strong></div>
+            <span class="pc__pill">{{ row.state_label }}</span>
+            <div class="ar__actions">
+              {% if row.print_url %}<a class="pc-btn pc-btn--icon" href="{{ row.print_url }}" target="_blank" rel="noopener" title="طباعة" aria-label="طباعة">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              </a>{% endif %}
+              {% if row.permit.primary_action_url %}<a class="pc-btn pc-btn--primary" href="{{ row.permit.primary_action_url }}">عرض</a>{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+          <div class="empty-note ar-none" hidden>لا توجد تصاريح من هذا النوع.</div>
         </div>
       {% else %}
-        <p class="muted">لم يصدر أي تصريح بعد.</p>
+        <div class="empty-note">لم يصدر أي تصريح بعد.</div>
       {% endif %}
     </div>
   </div>
+
+  <script>
+  (function () {
+    // Archive: filter the issued permits by type.
+    var chips = document.querySelectorAll('.ar-chip');
+    var rows = document.querySelectorAll('.ar-list .ar');
+    var none = document.querySelector('.ar-none');
+    chips.forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        var kind = chip.dataset.kind, shown = 0;
+        chips.forEach(function (c) { c.classList.toggle('is-on', c === chip); });
+        rows.forEach(function (r) {
+          var on = kind === 'all' || r.dataset.kind === kind;
+          r.hidden = !on; if (on) shown++;
+        });
+        if (none) none.hidden = shown > 0;
+      });
+    });
+  })();
+  </script>
 
   {# ── أرشيف المهل ── #}
   <div class="card">
@@ -1128,5 +1258,64 @@ function captureCompanyLocation() {
     { enableHighAccuracy: true, timeout: 12000 }
   );
 }
+
+(function () {
+  // Desktop: read the coordinates out of a pasted Google Maps link or "lat, lng".
+  var input = document.getElementById('loc-paste-inp');
+  if (!input) return;
+  var status = document.getElementById('loc-status');
+  var wrap = document.getElementById('loc-coords-wrap');
+  var text = document.getElementById('loc-coords-text');
+  var link = document.getElementById('loc-maps-link');
+  var latInp = document.getElementById('loc-lat-inp');
+  var lngInp = document.getElementById('loc-lng-inp');
+  var submitBtn = document.getElementById('loc-submit-btn');
+  var HINT = status.textContent;
+  var NUM = '(-?\\d{1,3}(?:\\.\\d+)?)';
+  var PATTERNS = [
+    new RegExp('!3d' + NUM + '!4d' + NUM),             // exact pin in a place link
+    new RegExp('@' + NUM + ',' + NUM),                 // map centre: /@25.34,55.42,17z
+    new RegExp('[?&](?:q|query|ll|destination)=' + NUM + '(?:,|%2C)\\s*' + NUM, 'i'),
+    new RegExp('^\\s*' + NUM + '\\s*[,،\\s]\\s*' + NUM + '\\s*$'),  // plain "lat, lng"
+  ];
+
+  function parse(value) {
+    for (var i = 0; i < PATTERNS.length; i++) {
+      var m = value.match(PATTERNS[i]);
+      if (!m) continue;
+      var lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+      if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return [lat, lng];
+    }
+    return null;
+  }
+
+  function show(message, color) {
+    status.textContent = message;
+    status.style.color = color;
+  }
+
+  function update() {
+    var value = input.value.trim();
+    var point = value ? parse(value) : null;
+    latInp.value = point ? point[0].toFixed(6) : '';
+    lngInp.value = point ? point[1].toFixed(6) : '';
+    submitBtn.disabled = !point;
+    wrap.style.display = point ? 'block' : 'none';
+    if (point) {
+      text.textContent = latInp.value + '، ' + lngInp.value;
+      link.href = 'https://www.google.com/maps?q=' + latInp.value + ',' + lngInp.value;
+      show('✓ تم قراءة الموقع، اضغط "حفظ الموقع".', '#166534');
+    } else if (!value) {
+      show(HINT, '#41576f');
+    } else if (/goo\.gl|maps\.app/i.test(value)) {
+      show('هذا رابط مختصر لا يحتوي على الإحداثيات. افتحه في المتصفح، ثم انسخ الرابط الكامل من شريط العنوان.', '#991b1b');
+    } else {
+      show('لم يُعثر على إحداثيات في النص. الصق رابط خرائط Google الكامل أو الإحداثيات مثل 25.3462, 55.4209.', '#991b1b');
+    }
+  }
+
+  input.addEventListener('input', update);
+  input.addEventListener('paste', function () { setTimeout(update, 0); });
+})();
 </script>
 {% endblock %}

@@ -6,287 +6,123 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>تصريح مزاولة نشاط – {{ pirmet.company.name }} – {{ pirmet.permit_no }}</title>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700;800&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap');
+    /* Laid out after the official printed permit (municipality letterhead). */
+    @import url("{% static 'hcsd/fonts/fonts.css' %}");
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      font-family: "IBM Plex Sans Arabic", "Tahoma", Arial, sans-serif;
+      font-family: "Noto Naskh Arabic", "IBM Plex Sans Arabic", "Tahoma", Arial, sans-serif;
       background: #f0f0f0;
-      color: #1a1a1a;
-      font-size: 12.5px;
+      color: #111;
+      font-size: 13px;
       direction: rtl;
     }
 
     .page {
+      position: relative;
       width: 210mm;
-      min-height: 297mm;
-      margin: 0 auto;
-      padding: 10mm 12mm;
-      background: #fff;
-      background-image: url("{% static 'hcsd/border.jpeg' %}");
-      background-repeat: no-repeat;
-      background-size: 110% 100%;
-      background-position: center top;
+      height: 297mm;
+      margin: 0 auto 8mm;
+      padding: 11mm 15mm 0;
+      background: #fff url("{% static 'hcsd/border.jpeg' %}") no-repeat center top / 100% 100%;
+      overflow: hidden;
     }
 
-    /* ── Header ── */
-    .doc-header {
-
-     
-      margin-top: 60px;
-      margin-bottom: 28px;
-
+    /* ── Header: department, right of the letterhead logo ── */
+    .doc-header { height: 28mm; text-align: right; padding-top: 2mm; padding-inline-end: 2mm; }
+    .doc-header .ar { font-size: 13.5px; font-weight: 600; line-height: 1.7; color: #222; }
+    .doc-header .en {
+      font-family: "Times New Roman", Georgia, serif;
+      font-size: 13.5px; font-weight: 700; direction: ltr; text-align: right; color: #222;
     }
 
-    .header-logo img { width: 72px; height: auto; }
-
-    .header-dept-ar {
-      font-size: 13px;
-      font-weight: 800;
-      color: #1a2e1a;
-      text-align: right;
-      direction: rtl;
-      line-height: 1.5;
-    }
-
-    .header-dept-en {
-      font-size: 11.5px;
+    /* ── Title ── */
+    .title {
+      margin: 3mm 4mm 0;
+      border: 1px solid #555;
+      border-bottom: 4px solid #333;
+      border-left: 4px solid #333;
+      text-align: center;
+      font-size: 21px;
       font-weight: 700;
-      color: #1a2e1a;
-      text-align: center;
-      direction: ltr;
-      margin-top: 4px;
-      line-height: 1.4;
+      padding: 1.5mm 0 2mm;
     }
-
-    /* ── Title bar ── */
-    .title-bar {
-      background: #3d3d3d;
-      color: #fff;
-      text-align: center;
-      padding: 7px 12px;
-      margin-bottom: 0;
-    }
-
-    .title-bar-ar { font-size: 17px; font-weight: 800; }
-    .title-bar-en { font-size: 13px; font-weight: 600; margin-top: 3px; }
-
-    /* ── Tables ── */
-    /*
-      3-column structure (RTL order, right→left):
-        Col 1 (22%): Arabic label   ← rightmost
-        Col 2 (56%): Value
-        Col 3 (22%): English label  ← leftmost
-    */
-    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-
-    col.c-ar  { width: 22%; }
-    col.c-val { width: 56%; }
-    col.c-en  { width: 22%; }
-
-    td {
-      border: 1px solid #999;
-      padding: 5px 7px;
-      vertical-align: middle;
-      line-height: 1.4;
-      overflow-wrap: break-word;
-    }
-
-    /* Arabic label cell — rightmost, green tint */
-    .lbl-ar {
-      background: #dce8db;
-      font-weight: 700;
-      color: #173317;
-      font-size: 14px;
-      text-align: center;
-    }
-
-    /* English label cell — leftmost, lighter green */
-    .lbl-en {
-      background: #eef4ed;
-      font-weight: 600;
-      color: #3a5a3a;
-      font-size: 12px;
-      direction: ltr;
-      text-align: center;
-    }
-
-    /* Value cell */
-    .val { font-weight: 600; color: #111; font-size: 14px; text-align: center; }
-
-    /* permit number special row */
-    .permit-no-ar {
-      background: #dce8db;
-      font-weight: 800;
-      color: #173317;
-      font-size: 14px;
-      text-align: center;
-    }
-    .permit-no-val {
-      font-size: 18px;
-      font-weight: 800;
-      letter-spacing: 0.06em;
-      text-align: center;
-    }
-    .permit-no-en {
-      background: #eef4ed;
-      font-weight: 600;
-      color: #3a5a3a;
-      font-size: 12px;
-      direction: ltr;
-      text-align: center;
-    }
-
-    /* section header row */
-    .section-hdr td {
-      background: #3d3d3d;
-      color: #fff;
-      font-size: 14px;
-      font-weight: 800;
-      text-align: center;
-      padding: 6px 8px;
-    }
-
-    .section-hdr .en {
-      font-size: 11.5px;
-      font-weight: 600;
-      direction: ltr;
-      display: inline-block;
-      margin-right: 6px;
-      opacity: 0.85;
-    }
-
-    /* banner */
-    .banner-row td {
-      background: #f0f5ef;
-      font-size: 15px;
-      font-weight: 800;
-      text-align: center;
-      color: #173317;
-      border: 1.5px solid #888;
-    }
-
-    .banner-row .en {
-      font-size: 13px;
-      font-weight: 600;
-      direction: ltr;
-      display: block;
-      color: #2a4a2a;
-      margin-top: 2px;
-    }
-
-    /* activity cells */
-    .act-ar {
-      background: #dce8db;
-      font-weight: 700;
-      color: #173317;
-      font-size: 14px;
-      text-align: center;
-      vertical-align: top;
-      padding-top: 8px;
-    }
-    .act-val {
-      font-weight: 600;
-      color: #111;
-      font-size: 14px;
-      padding: 8px 12px;
-      text-align: center;
-    }
-    .act-val ul {
-      margin: 0 auto;
-      padding: 0;
-      list-style: none;
-      line-height: 2;
-    }
-    .act-en {
-      background: #eef4ed;
-      font-weight: 600;
-      color: #3a5a3a;
-      font-size: 12px;
-      direction: ltr;
-      text-align: center;
-      vertical-align: top;
-      padding-top: 8px;
-    }
-
-    /* ── Footer ── */
-    .footer-block {
-      display: flex;
-      justify-content: center;
-      margin-top: 10px;
-      gap: 12px;
-    }
-
-    .footer-stamp {
-      padding: 8px 16px;
-      text-align: center;
-      line-height: 1.7;
-      min-width: 160px;
-    }
-
-    .footer-stamp-ar { font-size: 13px; font-weight: 800; color: #1a3a1a; }
-    .footer-stamp-en { font-size: 10.5px; font-weight: 700; color: #1a3a1a; direction: ltr; }
-
-    /* ── Conditions ── */
-    .conditions-title {
-      background: #3d3d3d;
-      color: #fff;
-      font-weight: 800;
-      font-size: 12.5px;
-      padding: 4px 8px;
-      text-align: right;
-    }
-
-    .conditions-list {
+    .subtitle {
       border: 1px solid #999;
       border-top: 0;
-      padding: 6px 12px 6px 6px;
+      text-align: center;
+      font-size: 14.5px;
+      font-weight: 600;
+      padding: 1mm 0;
+      margin: 0 4mm;
     }
+    .subtitle .en { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; }
 
-    .conditions-list li {
-      font-size: 10.5px;
-      line-height: 1.9;
-      color: #222;
-      list-style: disc;
-      margin-inline-start: 16px;
+    /* ── Tables ── */
+    table { width: calc(100% - 8mm); margin: 0 4mm; border-collapse: collapse; table-layout: fixed; }
+    td, th { border: 1px solid #999; padding: 1.3mm 2mm; vertical-align: middle; line-height: 1.35; overflow-wrap: break-word; }
+
+    .info col.lbl-en { width: 22%; }
+    .info col.val    { width: 55%; }
+    .info col.lbl-ar { width: 23%; }
+    .info td.ar  { text-align: right; font-size: 13.5px; font-weight: 500; }
+    .info td.en  { text-align: left; direction: ltr; font-family: "Segoe UI", Arial, sans-serif; font-size: 12.5px; }
+    .info td.val { text-align: center; font-family: "Segoe UI", Arial, sans-serif; font-weight: 700; font-size: 13px; }
+    .info td.val.ar-text { font-family: "Noto Naskh Arabic", "IBM Plex Sans Arabic", sans-serif; font-size: 13px; }
+
+    .section-title {
+      text-align: center;
+      font-size: 14.5px;
+      font-weight: 600;
+      margin: 2.5mm 0 1.5mm;
     }
+    .section-title .en { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; margin-inline-start: 6px; }
+
+    .pair th {
+      font-weight: 500; font-size: 13px; text-align: center; background: none;
+    }
+    .pair th .en { font-family: "Segoe UI", Arial, sans-serif; font-size: 12px; }
+    .pair td { text-align: center; height: 8mm; font-size: 13.5px; font-weight: 600; }
+    .pair td.en-val { font-family: "Segoe UI", Arial, sans-serif; font-style: italic; font-weight: 500; }
+
+    /* ── Stamp area ── */
+    .stamp { text-align: center; margin-top: 5mm; line-height: 1.6; }
+    .stamp .ar { font-size: 15px; font-weight: 700; }
+    .stamp .en { font-family: "Segoe UI", Arial, sans-serif; font-size: 14px; font-weight: 700; }
+
+    /* ── Page 2: conditions ── */
+    .terms { display: flex; margin: 6mm 4mm 0; }
+    .terms > div { width: 50%; padding: 0 3mm; }
+    .terms .ar-col { direction: rtl; text-align: right; font-size: 16px; line-height: 1.95; }
+    .terms .en-col { direction: ltr; text-align: left; font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; line-height: 2; color: #333; }
+    .terms h3 { font-size: inherit; font-weight: 500; margin-bottom: 1mm; }
+    .terms ol { padding-inline-start: 0; list-style: none; counter-reset: n; }
+    .terms ol li { counter-increment: n; }
+    .terms .ar-col ol li::before { content: counter(n, arabic-indic) " - "; }
+    .terms .en-col ol li::before { content: counter(n) "."; }
+    .terms.top .ar-col { border-left: 1px dotted #bbb; }
+    .terms.boxed { border: 1.5px dashed #777; margin-top: 8mm; padding: 2mm 0; }
+    .terms.boxed .ar-col { border-left: 3px double #777; }
 
     /* ── Print button ── */
     .no-print { text-align: center; padding: 16px; }
-
     .print-btn {
-      background: #2d6e4e;
-      color: #fff;
-      border: none;
-      padding: 10px 28px;
-      font-size: 14px;
-      font-weight: 700;
-      border-radius: 6px;
-      cursor: pointer;
-      font-family: inherit;
-      margin-inline-end: 8px;
+      background: #2d6e4e; color: #fff; border: none; padding: 10px 28px;
+      font-size: 14px; font-weight: 700; border-radius: 6px; cursor: pointer;
+      font-family: inherit; margin-inline-end: 8px;
     }
-
     .back-btn {
-      background: #555;
-      color: #fff;
-      border: none;
-      padding: 10px 20px;
-      font-size: 14px;
-      font-weight: 700;
-      border-radius: 6px;
-      cursor: pointer;
-      font-family: inherit;
-      text-decoration: none;
+      background: #555; color: #fff; border: none; padding: 10px 20px;
+      font-size: 14px; font-weight: 700; border-radius: 6px; cursor: pointer;
+      font-family: inherit; text-decoration: none;
     }
 
     @page { margin: 0; size: A4; }
-
     @media print {
       .no-print { display: none !important; }
       body { background: #fff; margin: 0; }
-      .page { width: 210mm; min-height: 297mm; margin: 0; padding: 10mm 12mm; box-shadow: none; }
+      .page { margin: 0; box-shadow: none; }
       * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     }
   </style>
@@ -304,270 +140,117 @@
   {% endif %}
 </div>
 
+<!-- ══════════════ PAGE 1 — Permit ══════════════ -->
 <div class="page">
 
-  <!-- ── Header ── -->
   <div class="doc-header">
-    <div>
-      <div class="header-dept-ar">إدارة الرقابة والسلامة الصحية</div>
-      <div class="header-dept-ar">قسم رقابة وتنظيم النفايات </div>
-    </div>
+    <div class="ar">إدارة الرقابة والسلامة الصحية</div>
+    <div class="ar">قسم رقابة وتنظيم النفايات</div>
+    <div class="en">Waste Control Regulation Section</div>
   </div>
 
-  <!-- ── Title ── -->
-  <div class="title-bar">
-    <div class="title-bar-ar">تصريح مزاولة نشاط مكافحة آفات الصحة العامة</div>
-    <div class="title-bar-en">Public Health Pest Control Activity Permit</div>
-  </div>
+  <div class="title">تصريح مزاولة نشاط مكافحة افات الصحة العامة</div>
+  <div class="subtitle"><span class="en">Public Health Pest Control Company :</span> شركة مكافحة افات الصحة العامة</div>
 
-  <!-- ── Permit number + dates ── -->
-  <table>
-    <colgroup><col class="c-ar"><col class="c-val"><col class="c-en"></colgroup>
-    <tr>
-      <td class="permit-no-ar">رقم التصريح</td>
-      <td class="permit-no-val">{{ pirmet.permit_no }}</td>
-      <td class="permit-no-en">Permit No.</td>
-    </tr>
-    <tr>
-      <td class="lbl-ar">تاريخ الإصدار</td>
-      <td class="val">{{ pirmet.issue_date|date:"d/m/Y"|default:"—" }}</td>
-      <td class="lbl-en">Issue Date</td>
-    </tr>
-    <tr>
-      <td class="lbl-ar">تاريخ الانتهاء</td>
-      <td class="val">{{ pirmet.dateOfExpiry|date:"d/m/Y"|default:"—" }}</td>
-      <td class="lbl-en">Expiry Date</td>
-    </tr>
+  <table class="info">
+    <colgroup><col class="lbl-ar"><col class="val"><col class="lbl-en"></colgroup>
+    <tr><td class="ar">الاسم التجاري</td><td class="val ar-text">{{ pirmet.company.name|default:"—" }}</td><td class="en">Company Name:</td></tr>
+    <tr><td class="ar">رقم الرخصة التجارية</td><td class="val">{{ pirmet.company.number|default:"—" }}</td><td class="en">Trade License No:</td></tr>
+    <tr><td class="ar">تاريخ انتهاء الرخصة</td><td class="val">{{ pirmet.company.trade_license_exp|date:"d/m/Y"|default:"—" }}</td><td class="en">Trade License Exp:</td></tr>
+    <tr><td class="ar">الموقع</td><td class="val ar-text">{{ pirmet.company.address|default:"—" }}</td><td class="en">Address:</td></tr>
+    <tr><td class="ar">رقم الهاتف الأرضي</td><td class="val">{{ pirmet.company.landline|default:"—" }}</td><td class="en">Tel. Numbers:</td></tr>
+    <tr><td class="ar">رقم هاتف المالك</td><td class="val">{{ pirmet.company.owner_phone|default:"—" }}</td><td class="en">Contact Numbers:</td></tr>
+    <tr><td class="ar">البريد الالكتروني</td><td class="val">{{ pirmet.company.email|default:"—" }}</td><td class="en">Email:</td></tr>
+    <tr><td class="ar">تاريخ إصدار التصريح</td><td class="val">{{ pirmet.issue_date|date:"d/m/Y"|default:"—" }}</td><td class="en">Issue Date:</td></tr>
+    <tr><td class="ar">تاريخ انتهاء التصريح</td><td class="val">{{ pirmet.dateOfExpiry|date:"d/m/Y"|default:"—" }}</td><td class="en">Expiry Date:</td></tr>
+    <tr><td class="ar">رقم إيصال الدفع</td><td class="val">{{ pirmet.PaymentNumber|default:"—" }}</td><td class="en">Reciept Voucher:</td></tr>
   </table>
 
-  <!-- ── Company data ── -->
-  <table style="border-top:0;">
-    <colgroup><col class="c-ar"><col class="c-val"><col class="c-en"></colgroup>
-    <tr class="section-hdr">
-      <td colspan="3">
-        بيانات شركة مكافحة آفات الصحة العامة
-        <span class="en">/ Public Health Pest Control Company</span>
-      </td>
+  <div class="section-title">بيانات المهندس <span class="en">Engineer Details</span></div>
+  <table class="pair">
+    <tr>
+      <th>اسم المهندس <span class="en">Engineer Name</span></th>
+      <th>رقم الهاتف المتحرك <span class="en">Contact Numbers</span></th>
     </tr>
     <tr>
-      <td class="lbl-ar">اسم الشركة</td>
-      <td class="val">{{ pirmet.company.name|default:"—" }}</td>
-      <td class="lbl-en">Company Name</td>
+      <td>{{ pirmet.company.enginer.name|default:"" }}</td>
+      <td class="en-val">{{ pirmet.company.enginer.phone|default:"" }}</td>
     </tr>
-    <tr>
-      <td class="lbl-ar">رقم الرخصة التجارية</td>
-      <td class="val">{{ pirmet.company.number|default:"—" }}</td>
-      <td class="lbl-en">Trade License No.</td>
-    </tr>
-    <tr>
-      <td class="lbl-ar">تاريخ انتهاء الرخصة</td>
-      <td class="val">{{ pirmet.company.trade_license_exp|date:"d/m/Y"|default:"—" }}</td>
-      <td class="lbl-en">License Expiry</td>
-    </tr>
-    <tr>
-      <td class="lbl-ar">عنوان الشركة</td>
-      <td class="val">{{ pirmet.company.address|default:"—" }}</td>
-      <td class="lbl-en">Address</td>
-    </tr>
-    <tr>
-      <td class="lbl-ar">رقم التواصل</td>
-      <td class="val">{{ pirmet.company.owner_phone|default:pirmet.company.landline|default:"—" }}</td>
-      <td class="lbl-en">Contact No.</td>
-    </tr>
+    <tr><td></td><td></td></tr>
+    <tr><td></td><td></td></tr>
   </table>
 
-  <!-- ── Engineer ── -->
-  <table style="border-top:0;">
-    <colgroup><col class="c-ar"><col class="c-val"><col class="c-en"></colgroup>
-    <tr class="section-hdr">
-      <td colspan="3">
-        بيانات المهندس المسؤول
-        <span class="en">/ Responsible Engineer</span>
-      </td>
-    </tr>
-    {% if pirmet.company.enginer %}
+  <div class="section-title">بيانات الأنشطة <span class="en">Detials Of Activities</span></div>
+  <table class="pair">
     <tr>
-      <td class="lbl-ar">اسم المهندس</td>
-      <td class="val">{{ pirmet.company.enginer.name|default:"—" }}</td>
-      <td class="lbl-en">Engineer Name</td>
+      <th>الأنشطة المصرح بها <span class="en">Allowance Activity</span></th>
+      <th>الأنشطة غير المصرح بها <span class="en">Rectricted Activity</span></th>
     </tr>
-    <tr>
-      <td class="lbl-ar">رقم الهاتف</td>
-      <td class="val">{{ pirmet.company.enginer.phone|default:"—" }}</td>
-      <td class="lbl-en">Contact No.</td>
-    </tr>
-    {% else %}
-    <tr>
-      <td class="val" colspan="3" style="text-align:center;color:#777;">لا يوجد مهندس مسجل / No engineer registered</td>
-    </tr>
-    {% endif %}
+    {% for allowed, restricted in activity_rows %}
+    <tr><td>{{ allowed }}</td><td>{{ restricted }}</td></tr>
+    {% endfor %}
   </table>
 
-
-  <!-- ── Activities ── -->
-  <table style="border-top:0;">
-    <colgroup>
-      <col style="width:50%;"><col style="width:50%;">
-    </colgroup>
-    <tr class="section-hdr">
-      <td colspan="2">
-        بيانات الأنشطة
-        <span class="en">/ Activity Details</span>
-      </td>
-    </tr>
-    <tr>
-      <td class="act-ar" style="text-align:center;background:#dce8db;">
-        الأنشطة المصرح بها
-        <div style="font-size:10px;font-weight:600;color:#3a5a3a;direction:ltr;margin-top:2px;">Allowed Activities</div>
-      </td>
-      <td class="act-ar" style="text-align:center;background:#f5dada;color:#7a2a2a;">
-        الأنشطة غير المصرح بها
-        <div style="font-size:10px;font-weight:600;color:#7a2a2a;direction:ltr;margin-top:2px;">Restricted Activities</div>
-      </td>
-    </tr>
-    <tr>
-      <td class="act-val" style="vertical-align:top;">
-        <ul>
-          {% for item in allowed_activities %}
-            <li>
-              {% if item == "public_health_pest_control" %}مكافحة آفات الصحة العامة
-              {% elif item == "flying_insects" %}مكافحة الحشرات الطائرة
-              {% elif item == "rodents" %}مكافحة القوارض
-              {% elif item == "termite_control" %}مكافحة النمل الأبيض
-              {% elif item == "grain_pests" %}مكافحة آفات الحبوب
-              {% else %}{{ item }}{% endif %}
-            </li>
-          {% endfor %}
-          {% if pirmet.allowed_other %}<li>أخرى: {{ pirmet.allowed_other }}</li>{% endif %}
-        </ul>
-      </td>
-      <td class="act-val" style="vertical-align:top;">
-        {% if restricted_activities or pirmet.restricted_other %}
-        <ul>
-          {% for item in restricted_activities %}
-            <li>
-              {% if item == "public_health_pest_control" %}مكافحة آفات الصحة العامة
-              {% elif item == "flying_insects" %}مكافحة الحشرات الطائرة
-              {% elif item == "rodents" %}مكافحة القوارض
-              {% elif item == "termite_control" %}مكافحة النمل الأبيض
-              {% elif item == "grain_pests" %}مكافحة آفات الحبوب
-              {% else %}{{ item }}{% endif %}
-            </li>
-          {% endfor %}
-          {% if pirmet.restricted_other %}<li>أخرى: {{ pirmet.restricted_other }}</li>{% endif %}
-        </ul>
-        {% else %}
-        <div style="color:#999;font-size:11px;text-align:center;padding:6px;">—</div>
-        {% endif %}
-      </td>
-    </tr>
-  </table>
-
-  <!-- ── Payment ── -->
-  <table style="border-top:0;">
-    <colgroup><col class="c-ar"><col class="c-val"><col class="c-en"></colgroup>
-    <tr>
-      <td class="lbl-ar">رقم ايصال الدفع</td>
-      <td class="val">{{ pirmet.PaymentNumber|default:"—" }}</td>
-      <td class="lbl-en">Receipt Voucher No.</td>
-    </tr>
-    <tr>
-      <td class="lbl-ar">تاريخ الايصال</td>
-      <td class="val">{{ pirmet.payment_date|date:"d/m/Y"|default:"—" }}</td>
-      <td class="lbl-en">Receipt Date</td>
-    </tr>
-  </table>
-
-  <!-- ── Inspector ── -->
-  {% if inspector_name %}
-  <table style="border-top:0;">
-    <colgroup><col class="c-ar"><col class="c-val"><col class="c-en"></colgroup>
-    <tr>
-      <td class="lbl-ar">اسم المفتش</td>
-      <td class="val">{{ inspector_name }}</td>
-      <td class="lbl-en">Inspector Name</td>
-    </tr>
-    {% if inspector_number %}
-    <tr>
-      <td class="lbl-ar">الرقم الإداري</td>
-      <td class="val" style="font-family:monospace;letter-spacing:.04em;">{{ inspector_number }}</td>
-      <td class="lbl-en">Admin No.</td>
-    </tr>
-    {% endif %}
-  </table>
-  {% endif %}
-
-  <!-- ── Footer ── -->
-  <div class="footer-block" style="margin-top:10px; align-items:flex-end;">
-    <div>
-      <div class="footer-stamp">
-        <div class="footer-stamp-ar">قسم رقابة وتنظيم النفايات</div>
-        <div class="footer-stamp-en">Waste Control and Regulation Section</div>
-      </div>
-    </div>
+  <div class="stamp">
+    <div class="ar">قسم رقابة وتنظيم النفايات</div>
+    <div class="en">Waste Control and Regulation Section</div>
   </div>
 
 </div>
 
-<!-- ══════════════════════════════════════════════════════════
-     PAGE 2 — Conditions & Permit Terms
-     ══════════════════════════════════════════════════════════ -->
+<!-- ══════════════ PAGE 2 — Conditions & Permit Terms ══════════════ -->
 <div class="page" style="page-break-before:always;">
 
-  <!-- Header -->
   <div class="doc-header">
-    <div>
-      <div class="header-dept-ar">إدارة الرقابة والسلامة الصحية</div>
-      <div class="header-dept-ar">قسم رقابة وتنظيم النفايات</div>
-      <div class="header-dept-en" style="font-size:10px;">Waste Control Regulation Section </div>
-    </div>
+    <div class="ar">إدارة الرقابة والسلامة الصحية</div>
+    <div class="ar">قسم رقابة وتنظيم النفايات</div>
+    <div class="en">Waste Control Regulation Section</div>
   </div>
 
-  <!-- Two-column conditions body -->
-  <div style="border:1.5px dashed #888;margin-top:8px;display:flex;direction:ltr;">
-
-    <!-- LEFT: English -->
-    <div style="width:50%;padding:10px 14px;border-left:1px solid #aaa;direction:ltr;font-size:13px;color:#000;font-weight:600;">
-      <div style="font-weight:800;font-size:14px;margin-bottom:8px;">Recommendations:</div>
-      <ol style="margin:0;padding-inline-start:18px;line-height:2.1;">
-        <li>All documents of pesticides handling must be kept.</li>
-        <li>Pesticides trading or pesticides sailing exhibit for individuals and facilities.</li>
-        <li>Emulsion concentrate (EC) in closed places is not allow.</li>
-        <li>Only approved pesticide from Ministry of Climate Change and Environment are allow to use.</li>
-        <li>In case of Engineer leave on vacation without inform Waste Control and regulating section in Sharjah City Municipality that exposed company to fine.</li>
-        <li>This permit is valid within Sharjah City only.</li>
-      </ol>
-
-      <div style="font-weight:800;font-size:14px;margin-top:16px;margin-bottom:8px;">Permit Requirements</div>
-      <ol style="margin:0;padding-inline-start:18px;line-height:2.1;">
-        <li>Original of Public health pest control must be showing to Sharjah City Municipality members if needed.</li>
-        <li>Company exposed to fine if not follow all the recommendations of permit mention above.</li>
-        <li>Public health pest control permit must be renewing or cancelling within one week before the date of expire.</li>
-        <li>Sharjah City Municipality has a right to suspend Public health pest control permit when the company don't follow the requirements also has a right to cancel if needed.</li>
-      </ol>
-    </div>
-
-    <!-- RIGHT: Arabic -->
-    <div style="width:50%;padding:10px 14px;direction:rtl;font-size:16px;color:#000;font-weight:600;text-align:right;font-family:'Noto Naskh Arabic','IBM Plex Sans Arabic','Tahoma',sans-serif;">
-      <div style="font-weight:700;font-size:17px;margin-bottom:8px;">الإشتراطات:</div>
-      <ol style="margin:0;padding-inline-start:18px;line-height:2.1;">
+  <div class="terms top">
+    <div class="ar-col">
+      <h3>الإشتراطات:</h3>
+      <ol>
         <li>يجب الاحتفاظ بسجلات تداول مبيدات المكافحة.</li>
         <li>يمنع تجارة أو بيع المبيدات على الأفراد أو المؤسسات.</li>
         <li>غير مصرح باستخدام المواد المستحلبة في الأماكن المغلقة.</li>
         <li>يسمح بإستخدام المبيدات المصرحة والمسجلة لدى وزارة التغير المناخي والبيئة فقط.</li>
         <li>في حال غياب المهندس دون إخطار البلدية برسالة رسمية فإن ذلك يعرض الشركة للإجراءات القانونية السارية في البلدية.</li>
-        <li>يسري هذا التصريح على ممارسة نشاط مكافحة الآفات الصحة العامة داخل حدود مدينة الشارقة.</li>
+        <li>يسري هذا التصريح على ممارسة نشاط مكافحة افات الصحة العامة داخل حدود مدينة الشارقة.</li>
       </ol>
+    </div>
+    <div class="en-col">
+      <h3>Recommendations:</h3>
+      <ol>
+        <li>All documents of pesticides handling must be kept.</li>
+        <li>Pesticides trading or pesticides sailing exhibit for individuals and facilities.</li>
+        <li>Emulsion concentrate (EC) in closed places is not allow.</li>
+        <li>Only approved pesticide from Ministry of Climate Change and Environment are allow to use.</li>
+        <li>In case of Engineer leave on vacation without inform Waste control and regulating section in Sharjah City Municipality that exposed company to fine.</li>
+        <li>This permit is valid within Sharjah City only</li>
+      </ol>
+    </div>
+  </div>
 
-      <div style="font-weight:700;font-size:17px;margin-top:16px;margin-bottom:8px;">بنود التصريح:</div>
-      <ol style="margin:0;padding-inline-start:18px;line-height:2.1;">
+  <div class="terms boxed">
+    <div class="ar-col">
+      <h3>بنود التصريح:</h3>
+      <ol>
         <li>يتم إبراز التصريح الأصلي لموظف البلدية عند الطلب.</li>
         <li>الإخلال بالإشتراطات المذكورة يعرضك للإجراءات القانونية السارية في البلدية.</li>
         <li>يتم تجديد أو إلغاء هذا التصريح خلال مدة أسبوع قبل تاريخ انتهاء التصريح.</li>
         <li>للبلدية الحق في إيقاف هذا التصريح في حال الاخلال بالاشتراطات المعمول بها أو إلغاءه عند الضرورة.</li>
       </ol>
     </div>
-
+    <div class="en-col">
+      <h3>Permit Requirements</h3>
+      <ol>
+        <li>Original of Public health pest control must be showing to Sharjah City Municipality members if needed.</li>
+        <li>Company exposed to fine if not follow all the recommendations of permit mention above.</li>
+        <li>Public health pest control permit must be renewing or cancelling within one week before the date of expire.</li>
+        <li>Sharjah City Municipality has a right to suspend Public health pest control permit when the company don't follow the requirements also has a right to cancel if needed.</li>
+      </ol>
+    </div>
   </div>
 
 </div>

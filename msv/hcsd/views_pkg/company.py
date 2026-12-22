@@ -21,6 +21,7 @@ from ..models import (
     WasteDisposalRequest, WasteDisposalRequestDocument,
 )
 from ..forms import StaffRegistrationForm
+from .permit_cards import build_archive_rows, build_permit_cards, build_request_rows
 from .common import (
     ALLOWED_DOC_EXTENSIONS, PEST_ACTIVITY_ORDER, PEST_ACTIVITY_KEYS,
     PUBLIC_HEALTH_ACTIVITY_KEYS, GROUP_NAME_ALIASES, ROLE_CAPABILITIES,
@@ -331,6 +332,8 @@ def company_detail(request, id):
                 lat = round(float(lat_raw), 6) if lat_raw else None
                 lng = round(float(lng_raw), 6) if lng_raw else None
             except ValueError:
+                lat = lng = None
+            if lat is not None and lng is not None and not (-90 <= lat <= 90 and -180 <= lng <= 180):
                 lat = lng = None
             if lat is None or lng is None:
                 pass  # ignore bad submit without coordinates
@@ -667,12 +670,15 @@ def company_detail(request, id):
             'active_pest_permit': active_permits.get('pest_control'),
             'active_vehicle_permit': active_permits.get('pesticide_transport'),
             'active_waste_permit': active_permits.get('waste_disposal'),
+            'permit_cards': build_permit_cards(company, active_permits, latest_issued_permits, today),
             'display_pest_permit': active_permits.get('pest_control') or latest_issued_permits.get('pest_control'),
             'display_vehicle_permit': active_permits.get('pesticide_transport') or latest_issued_permits.get('pesticide_transport'),
             'display_waste_permit': active_permits.get('waste_disposal') or latest_issued_permits.get('waste_disposal'),
             'company_permits': permits,
             'issued_archive': issued_archive,
             'pending_permits_list': pending_permits_list,
+            'archive_rows': build_archive_rows(issued_archive, today),
+            'request_rows': build_request_rows(pending_permits_list, today),
             'extension_logs': extension_logs,
             'company_blocked': company_blocked,
             'permit_suspended': permit_suspended,

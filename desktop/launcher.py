@@ -181,6 +181,8 @@ def _open_window(url: str) -> None:
         # The Linux build bundles Qt; skip pywebview's GTK probe.
         os.environ.setdefault('PYWEBVIEW_GUI', 'qt')
     import webview
+    if sys.platform.startswith('linux'):
+        _fix_qt_permission_requests()
     try:
         webview.create_window(WINDOW_TITLE, url)
         webview.start()
@@ -198,6 +200,71 @@ def _open_window(url: str) -> None:
         signal.signal(sig, lambda *_: stop.set())
     webbrowser.open(url)
     stop.wait()
+
+
+def _fix_qt_permission_requests() -> None:
+    """pywebview's Qt backend answers a page's permission request (e.g.
+    "تحديد الموقع" asking for the location) with a plain int, which PyQt6
+    rejects with a TypeError inside a Qt slot, and that aborts the whole app.
+    Answer with the proper enum instead, allowing location and camera/mic."""
+    try:
+        from qtpy.QtWebEngineCore import QWebEnginePage
+        from webview.platforms import qt as webview_qt
+    except Exception as exc:  # noqa: BLE001
+        sys.stderr.write(f'Qt permission fix not applied: {exc}\n')
+        return
+
+    feature, policy = QWebEnginePage.Feature, QWebEnginePage.PermissionPolicy
+    allowed = {
+        feature.Geolocation, feature.MediaAudioCapture,
+        feature.MediaVideoCapture, feature.MediaAudioVideoCapture,
+    }
+
+    def on_permission_requested(page, origin, requested):
+        granted = requested in allowed
+        page.setFeaturePermission(
+            origin, requested,
+            policy.PermissionGrantedByUser if granted else policy.PermissionDeniedByUser,
+        )
+
+    webview_qt.BrowserView.WebPage.onFeaturePermissionRequested = on_permission_requested
+    # Lets the desktop's location service (geoclue) identify the app by its
+    # menu entry, which install-shortcut.sh creates as msv-desktop.desktop.
+    try:
+        from qtpy.QtGui import QGuiApplication
+        QGuiApplication.setDesktopFileName('msv-desktop')
+    except Exception:  # noqa: BLE001
+        pass
+    webview_qt.webbrowser.open = _open_in_system_browser
+
+
+# Variables the frozen app and Qt set for themselves; a browser started with
+# them would load this bundle's libraries and Qt settings and can crash.
+_CHILD_ENV_DROP = (
+    'QT_PLUGIN_PATH', 'QML2_IMPORT_PATH', 'QTWEBENGINEPROCESS_PATH', 'QTWEBENGINE_RESOURCES_PATH',
+    'QTWEBENGINE_LOCALES_PATH', 'QT_QPA_PLATFORM_PLUGIN_PATH', 'PYWEBVIEW_GUI', 'GIO_MODULE_DIR',
+    'GDK_PIXBUF_MODULE_FILE', 'GTK_PATH', 'GTK_DATA_PREFIX', 'GSETTINGS_SCHEMA_DIR', 'FONTCONFIG_FILE',
+    'SSL_CERT_FILE', 'PYTHONHOME', 'PYTHONPATH',
+)
+
+
+def _open_in_system_browser(url, *args, **kwargs) -> bool:
+    """Open a link (target=_blank, e.g. Google Maps) in the PC's own browser
+    with a clean environment."""
+    import subprocess
+    env = {k: v for k, v in os.environ.items() if k not in _CHILD_ENV_DROP}
+    original = env.pop('LD_LIBRARY_PATH_ORIG', None)
+    if original:
+        env['LD_LIBRARY_PATH'] = original
+    else:
+        env.pop('LD_LIBRARY_PATH', None)
+    try:
+        subprocess.Popen(['xdg-open', url], env=env, start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except OSError as exc:
+        sys.stderr.write(f'Could not open {url}: {exc}\n')
+        return False
 
 
 def main() -> None:

@@ -1,0 +1,65 @@
+{% load static %}
+{# One company-page permit card: a small copy of the printed permit. #}
+<div class="pc pc--{{ card.state }}">
+  <div class="pc__label">
+    <span>{{ card.label }}</span>
+    <span class="pc__pill">{{ card.state_label }}</span>
+  </div>
+
+  {% if card.permit %}
+  <a class="pc-doc" href="{{ card.view_url }}" title="عرض التصريح">
+    <div class="pc-doc__head">
+      <img src="{% static 'hcsd/shjmun-logo-website.png' %}" alt="">
+      <div class="pc-doc__org">
+        <strong>بلدية مدينة الشارقة</strong>
+        <span>قسم رقابة وتنظيم النفايات</span>
+      </div>
+      <div class="pc-doc__no">
+        <span>رقم التصريح</span>
+        <strong>{{ card.permit.permit_no|default:"—" }}</strong>
+      </div>
+    </div>
+    <div class="pc-doc__title">{{ card.title }}</div>
+    <dl class="pc-doc__rows">
+      <div><dt>تاريخ الإصدار</dt><dd class="num">{{ card.permit.issue_date|date:"d/m/Y"|default:"—" }}</dd></div>
+      <div><dt>تاريخ الانتهاء</dt><dd class="num">{{ card.permit.dateOfExpiry|date:"d/m/Y"|default:"غير محدد" }}</dd></div>
+      {% if card.detail %}<div><dt>{{ card.detail.0 }}</dt><dd>{{ card.detail.1 }}</dd></div>{% endif %}
+    </dl>
+    <div class="pc-doc__foot">
+      <span>قسم رقابة وتنظيم النفايات</span>
+      <span class="pc-doc__stamp">{{ card.state_label }}</span>
+    </div>
+  </a>
+
+  <div class="pc__validity">
+    <div class="pc__bar"><span style="width:{{ card.elapsed_pct }}%"></span></div>
+    <div class="pc__days">
+      {% if card.state == 'expired' %}
+        {% if card.days_ago %}انتهى منذ <strong>{{ card.days_ago }}</strong> يوم{% else %}التصريح غير ساري{% endif %}
+      {% elif card.days_left == 0 %}
+        ينتهي <strong>اليوم</strong>
+      {% else %}
+        متبقي <strong>{{ card.days_left }}</strong> يوم
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="pc__actions">
+    <a class="pc-btn pc-btn--primary" href="{{ card.view_url }}">عرض</a>
+    <a class="pc-btn" href="{{ card.print_url }}" target="_blank" rel="noopener" title="طباعة التصريح">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      طباعة
+    </a>
+    {% if card.can_renew %}<a class="pc-btn" href="{{ card.new_url }}">+ جديد</a>{% endif %}
+  </div>
+
+  {% else %}
+  <div class="pc-doc pc-doc--empty">
+    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 12v6M9 15h6"/></svg>
+    <div>لا يوجد {{ card.label }} صادر لهذه الشركة</div>
+  </div>
+  <div class="pc__actions">
+    <a class="pc-btn pc-btn--primary" href="{{ card.new_url }}">+ إنشاء تصريح</a>
+  </div>
+  {% endif %}
+</div>
