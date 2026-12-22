@@ -2493,26 +2493,39 @@ def field_work_excel_review(request):
 # Supervisors Management
 # ---------------------------------------------------------------------------
 
+def _active_order_count(user_field):
+    """Active orders whose `user_field` is the outer user, as a correlated
+    subquery. Two of these replace a double JOIN + COUNT(DISTINCT), whose
+    row explosion (assigned x received) made the supervisors page slow."""
+    from django.db.models import Count, IntegerField, OuterRef, Subquery
+    from django.db.models.functions import Coalesce
+    counts = (
+        FieldWorkOrder.objects
+        .filter(**{user_field: OuterRef('pk')})
+        .exclude(status__in=_FW_CLOSED_STATUSES)
+        .order_by()
+        .values(user_field)
+        .annotate(n=Count('pk'))
+        .values('n')
+    )
+    return Coalesce(Subquery(counts, output_field=IntegerField()), 0)
+
+
 @login_required
 def field_work_supervisors(request):
     if not (_can_admin(request.user) or _can_data_entry(request.user)):
         return redirect('field_work_list')
 
     from django.contrib.auth.models import User
-    from django.db.models import Count, Q
+    from django.db.models import Q
 
     supervisors = (
         _fw_supervisor_users_qs()
         .prefetch_related('fw_supervisor_areas', 'fw_supervisor_profile')
         .annotate(
-            active_count=Count(
-                'field_work_assigned',
-                filter=~Q(field_work_assigned__status__in=_FW_CLOSED_STATUSES),
-                distinct=True,
-            ) + Count(
-                'field_work_received',
-                filter=~Q(field_work_received__status__in=_FW_CLOSED_STATUSES),
-                distinct=True,
+            active_count=(
+                _active_order_count('assigned_supervisor')
+                + _active_order_count('received_by')
             ),
         )
     )
