@@ -3,6 +3,7 @@ import datetime
 import os
 
 from django.contrib.auth import login
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Group, User
 from django.utils import timezone
@@ -29,6 +30,7 @@ from .common import (
     _restricted_activities_for_enginer, _has_any_group, _role_is_admin,
     _role_is_inspector, _role_is_data_entry, _role_is_head, _user_roles,
     _has_capability, _can_admin, _can_inspector, _can_data_entry, _can_head,
+    _can_receive_for_inspection_here, INSPECTION_WEBSITE_ONLY_ERROR,
     _company_has_active_extension, _can_create_exam_request,
     _inspector_users_qs, _display_user_name, _inspector_review_name,
     _inspection_report_decision_from_note, _inspection_report_photo_count_from_note,
@@ -247,7 +249,7 @@ def vehicle_permit_detail(request, id):
         else None
     )
     can_receive_inspection_request = (
-        _can_inspector(request.user)
+        _can_receive_for_inspection_here(request.user)
         and pirmet.status == 'inspection_pending'
         and not assigned_inspector_user
     )
@@ -320,7 +322,9 @@ def vehicle_permit_detail(request, id):
         action = request.POST.get('action')
 
         if action == 'receive_for_inspection':
-            if not (_can_inspector(request.user) or _can_admin(request.user)):
+            if settings.DESKTOP_MODE:
+                review_errors.append(INSPECTION_WEBSITE_ONLY_ERROR)
+            elif not (_can_inspector(request.user) or _can_admin(request.user)):
                 review_errors.append('ليس لديك صلاحية لاستلام الطلب للتفتيش.')
             if pirmet.status != 'inspection_pending':
                 review_errors.append('هذا الطلب ليس في مرحلة التفتيش.')

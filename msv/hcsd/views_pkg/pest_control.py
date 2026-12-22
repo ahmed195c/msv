@@ -3,6 +3,7 @@ import datetime
 import os
 
 from django.contrib.auth import login
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Group, User
 from django.utils import timezone
@@ -30,6 +31,7 @@ from .common import (
     _restricted_activities_for_enginer, _has_any_group, _role_is_admin,
     _role_is_inspector, _role_is_data_entry, _role_is_head, _user_roles,
     _has_capability, _can_admin, _can_inspector, _can_data_entry, _can_head,
+    _can_receive_for_inspection_here, INSPECTION_WEBSITE_ONLY_ERROR,
     _company_has_active_extension, _can_create_exam_request,
     _inspector_users_qs, _display_user_name, _inspector_review_name,
     _inspection_report_decision_from_note, _inspection_report_photo_count_from_note,
@@ -282,6 +284,7 @@ def pest_control_permit(request):
 
 
 REQUIREMENTS_PENDING_STATUS = 'closed_requirements_pending'
+PERMIT_ACTIVITY_MIN_ROWS = 3
 
 
 def resume_after_requirements(pirmet, actor):
@@ -520,7 +523,7 @@ def pest_control_permit_detail(request, id):
     if assigned_inspector_name:
         inspection_receiver_name = assigned_inspector_name
     can_receive_inspection_request = (
-        _can_inspector(request.user)
+        _can_receive_for_inspection_here(request.user)
         and pirmet.status == 'inspection_pending'
         and not assigned_inspector_user
     )
@@ -1092,7 +1095,9 @@ def pest_control_permit_detail(request, id):
                 return redirect('pest_control_permit_detail', id=pirmet.id)
 
         if action == 'receive_for_inspection':
-            if not _can_inspector(request.user):
+            if settings.DESKTOP_MODE:
+                review_errors.append(INSPECTION_WEBSITE_ONLY_ERROR)
+            elif not _can_inspector(request.user):
                 review_errors.append('ليس لديك صلاحية لاستلام الطلب للتفتيش. هذه الصلاحية للمفتشين فقط.')
             if pirmet.status != 'inspection_pending':
                 review_errors.append('هذا الطلب ليس في مرحلة التفتيش.')
@@ -1395,6 +1400,27 @@ def pest_control_permit_detail(request, id):
     )
 
 
+def _permit_activity_rows(pirmet, allowed, restricted):
+    """(allowed, restricted) label pairs, one per table row as on the official
+    printed permit, padded with blank rows to at least PERMIT_ACTIVITY_MIN_ROWS."""
+    from itertools import zip_longest
+    from .pest_control_word import ACTIVITY_LABELS_AR
+
+    def labels(items, other):
+        out = [ACTIVITY_LABELS_AR.get(item, item) for item in items]
+        if other:
+            out.append(f'أخرى: {other}')
+        return out
+
+    rows = list(zip_longest(
+        labels(allowed, pirmet.allowed_other),
+        labels(restricted, pirmet.restricted_other),
+        fillvalue='',
+    ))
+    rows += [('', '')] * (PERMIT_ACTIVITY_MIN_ROWS - len(rows))
+    return rows
+
+
 def pest_control_permit_print(request, id):
     pirmet = get_object_or_404(
         PirmetClearance.objects.select_related('company', 'company__enginer'),
@@ -1413,6 +1439,7 @@ def pest_control_permit_print(request, id):
     inspector_name = _inspector_review_name(review)
     inspector_number = review.inspector_user.username if review and review.inspector_user_id else None
     return render(request, 'hcsd/pest_control_activity_permit_print.html', {
+        'activity_rows': _permit_activity_rows(pirmet, allowed, restricted),
         'pirmet': pirmet,
         'allowed_activities': allowed,
         'restricted_activities': restricted,

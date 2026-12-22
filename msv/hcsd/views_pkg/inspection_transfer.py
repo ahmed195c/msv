@@ -41,10 +41,16 @@ DETAIL_URL_NAMES = {
 RECENT_TRANSFERS = 50
 
 
+def can_send_for_inspection(user):
+    """Only admins and data entry send requests to the website for inspection
+    and bring the results back."""
+    return _can_admin(user) or _can_data_entry(user)
+
+
 def _require_desktop(user):
     if not settings.DESKTOP_MODE:
         raise Http404
-    return _can_admin(user) or _can_data_entry(user)
+    return can_send_for_inspection(user)
 
 
 def _pending_pirmet(pirmet_id):

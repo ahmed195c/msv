@@ -1,6 +1,7 @@
 import datetime
 import os
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
@@ -12,6 +13,7 @@ from ..models import (
 from .common import (
     ALLOWED_DOC_EXTENSIONS,
     _can_admin, _can_inspector, _can_data_entry,
+    _can_receive_for_inspection_here, INSPECTION_WEBSITE_ONLY_ERROR,
     _display_user_name, _inspector_users_qs,
     _inspection_report_decision_from_note,
     _log_pirmet_change,
@@ -184,7 +186,7 @@ def engineer_addition_detail(request, id):
         and bool(pirmet.inspection_payment_reference)
     )
     can_receive_inspection = (
-        is_inspector
+        _can_receive_for_inspection_here(request.user)
         and pirmet.status == 'inspection_pending'
         and inspection_receiver_name is None
     )
@@ -250,7 +252,9 @@ def engineer_addition_detail(request, id):
                 return redirect('engineer_addition_detail', id=pirmet.id)
 
         elif action == 'receive_for_inspection':
-            if not is_inspector:
+            if settings.DESKTOP_MODE:
+                review_errors.append(INSPECTION_WEBSITE_ONLY_ERROR)
+            elif not is_inspector:
                 review_errors.append('ليس لديك صلاحية.')
             if pirmet.status != 'inspection_pending':
                 review_errors.append('الطلب ليس جاهزاً للاستلام.')

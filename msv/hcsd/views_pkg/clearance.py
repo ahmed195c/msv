@@ -3,6 +3,7 @@ import datetime
 import io
 import os
 
+from django.conf import settings
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Group, User
@@ -22,6 +23,7 @@ from ..models import (
     FieldWorkSupervisorProfile, WasteDisposalRequest, WasteDisposalRequestDocument,
 )
 from ..forms import StaffRegistrationForm
+from .transfer_marks import add_sent_status, mark_sent_for_inspection
 from .common import (
     ALLOWED_DOC_EXTENSIONS, PEST_ACTIVITY_ORDER, PEST_ACTIVITY_KEYS,
     PUBLIC_HEALTH_ACTIVITY_KEYS, GROUP_NAME_ALIASES, ROLE_CAPABILITIES,
@@ -53,6 +55,7 @@ _ACTIVE_STAGE_TONES = {
     'waste_disposal_inspection_pending': 'process',
     'inspection_pending':                'process',
     'inspection_received':               'process',
+    'inspection_sent':                   'waiting',
     'order_received':                    'waiting',
     'inspection_payment_pending':        'action',
     'review_pending':                    'process',
@@ -446,6 +449,9 @@ def clearance_list(request):
         ):
             clearance.status_key = 'pesticide_payment_link_pending'
 
+    if settings.DESKTOP_MODE:
+        mark_sent_for_inspection(clearances)
+
     finished_statuses = {
         'issued',
         'closed_requirements_pending',
@@ -617,6 +623,8 @@ def clearance_list(request):
     if inspector_scope_only:
         active_status_order = ['inspection_pending', 'inspection_received']
         finished_status_order = []
+    if settings.DESKTOP_MODE:
+        add_sent_status(status_filter_label_map, status_section_label_map, active_status_order)
     all_status_order = active_status_order + finished_status_order
 
     status_filter = (request.GET.get('status') or 'all').strip()

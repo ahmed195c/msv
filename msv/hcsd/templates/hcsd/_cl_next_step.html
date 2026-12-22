@@ -13,6 +13,11 @@
     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
     بانتظار الدفع من الشركة
   </span>
+{% elif desktop_mode and c.status == 'inspection_pending' and c.permit_type != 'waste_disposal' and not c.inspection_receiver_name %}
+  <span class="cl-next">
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+    {% if c.sent_for_inspection_at %}بانتظار نتيجة التفتيش من الموقع{% else %}أرسل الطلب للتفتيش بالموقع{% endif %}
+  </span>
 {% elif c.status == 'review_pending' %}
   <span class="cl-next">
     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>

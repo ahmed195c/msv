@@ -3,6 +3,8 @@ import datetime
 import os
 import re
 
+from django.conf import settings
+
 from django.contrib.auth.models import Group, User
 from django.utils import timezone
 from django.db.models import Q
@@ -247,6 +249,15 @@ def _can_admin(user):
 
 def _can_inspector(user):
     return _has_capability(user, 'inspect')
+
+
+def _can_receive_for_inspection_here(user):
+    """Inspectors receive requests on the website only: the desktop app sends
+    them there (inspection transfer) instead of receiving them itself."""
+    return not settings.DESKTOP_MODE and _can_inspector(user)
+
+
+INSPECTION_WEBSITE_ONLY_ERROR = 'التفتيش يتم عبر الموقع فقط. أرسل الطلب للتفتيش من لوحة "التفتيش عبر الموقع".'
 
 
 def _can_data_entry(user):
@@ -531,6 +542,7 @@ _LOG_NOTE_TRANSLATIONS = {
     'Inspection payment reference updated.':                 'تم تحديث رقم أمر دفع التفتيش.',
     'Inspection payment received.':                          'تم استلام دفع التفتيش.',
     'Requirements met: back to inspection.':                 'تم استيفاء الاشتراطات وإعادة الطلب للتفتيش.',
+    'inspection_request_exported':                           'تم إرسال الطلب للتفتيش عبر الموقع.',
     'Inspector review updated.':                              'تم تحديث مراجعة المفتش.',
     'Head of section final approval.':                        'تم الاعتماد النهائي من رئيس القسم.',
     'Head of section rejected - request closed.':             'تم رفض الطلب من رئيس القسم وإغلاقه.',
