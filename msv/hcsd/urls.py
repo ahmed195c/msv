@@ -110,6 +110,7 @@ urlpatterns = [
     path('clearances/', views.clearance_list, name='clearance_list'),
     path('permits/', views.permit_types, name='permit_types'),
     path('permits/archive/', views.permit_archive, name='permit_archive'),
+    path('permits/archive/<int:pk>/inspection/', views.permit_archive_inspection, name='permit_archive_inspection'),
     path('permits/report/excel/', views.permits_report_excel, name='permits_report_excel'),
     path('permits/report/monthly/', views.permits_monthly_report_excel, name='permits_monthly_report_excel'),
     path('permits/report/inspectors/', views.inspector_report_excel, name='inspector_report_excel'),

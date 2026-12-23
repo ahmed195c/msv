@@ -1,0 +1,15 @@
+{% comment %}Inspection photos (thumbnails) and documents (links) of an archived permit.{% endcomment %}
+{% if photos is not None %}
+<div class="pi-sub">صور التفتيش{% if photos %} ({{ photos|length }}){% endif %}</div>
+{% if photos %}
+<div class="pi-photos">
+  {% for p in photos %}<a href="{{ p.url }}" target="_blank" rel="noopener" title="{{ p.name }}"><img src="{{ p.url }}" alt="صورة تفتيش {{ forloop.counter }}" loading="lazy"></a>{% endfor %}
+</div>
+{% else %}<div class="pi-empty">ما فيه صور مرفقة.</div>{% endif %}
+{% endif %}
+<div class="pi-sub">{{ docs_label|default:"المستندات" }}{% if documents %} ({{ documents|length }}){% endif %}</div>
+{% if documents %}
+<ul class="pi-docs">
+  {% for doc in documents %}<li><a href="{{ doc.url }}" target="_blank" rel="noopener" dir="auto">{{ doc.name }}</a></li>{% endfor %}
+</ul>
+{% else %}<div class="pi-empty">ما فيه مستندات مرفقة.</div>{% endif %}

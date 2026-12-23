@@ -59,6 +59,37 @@
 .pa-days { display: block; font-size: 11px; color: var(--ink-3); margin-top: 3px; }
 .pa-actions { display: flex; gap: 6px; }
 
+/* inspection panel under a row */
+.pa-item { display: flex; flex-direction: column; }
+.pa-insp-toggle[aria-expanded="true"] { background: var(--accent-lt); border-color: var(--accent); color: var(--accent-dk); }
+.pa-insp-toggle[aria-expanded="true"] span { display: inline-block; transform: rotate(180deg); }
+.pa-insp { margin: -4px 10px 0; padding: 14px 16px; background: #fff; border: 1.5px solid var(--border); border-top: 0; border-radius: 0 0 10px 10px; font-size: 13px; color: var(--ink-2); }
+.pa-insp .mono { font-family: var(--mono); }
+.pi-steps { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.pi-step { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 9px; background: var(--surface-1); border: 1px solid var(--border); color: var(--ink-4); }
+.pi-step.is-done { background: #f0fdf4; border-color: #bbf7d0; color: var(--ink-2); }
+.pi-step__dot { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface-2); color: var(--ink-3); }
+.pi-step.is-done .pi-step__dot { background: #16a34a; color: #fff; }
+.pi-step__label { font-weight: 700; font-size: 12.5px; }
+.pi-step__at { font-size: 11.5px; }
+.pi-step__by, .pi-step__note { font-size: 11.5px; color: var(--ink-3); }
+.pi-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 10px; }
+.pi-facts b { color: var(--ink-1); }
+.pi-chip { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
+.pi-chip--approved, .pi-chip--completed { background: #dcfce7; color: #166534; }
+.pi-chip--rejected, .pi-chip--cancelled_admin { background: #fee2e2; color: #991b1b; }
+.pi-chip--requirements_required { background: #fef3c7; color: #92400e; }
+.pi-notes { background: var(--surface-1); border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; white-space: pre-line; }
+.pi-sub { font-weight: 700; color: var(--ink-1); margin: 10px 0 6px; }
+.pi-photos { display: flex; flex-wrap: wrap; gap: 8px; }
+.pi-photos img { width: 92px; height: 92px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); display: block; }
+.pi-docs { margin: 0; padding-inline-start: 18px; }
+.pi-docs a { color: var(--accent-dk); word-break: break-all; }
+.pi-empty { color: var(--ink-4); font-size: 12.5px; }
+.pi-title { font-weight: 700; margin-bottom: 10px; }
+.pi-disposal { border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; margin-bottom: 8px; }
+.pi-disposal__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+
 .pa-empty { padding: 36px 18px; text-align: center; color: var(--ink-4); font-size: 14px; background: var(--surface-1); border: 1.5px dashed var(--border); border-radius: 12px; }
 .pa-pager { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 18px; font-size: 13px; color: var(--ink-3); }
 
@@ -99,6 +130,7 @@
   {% if page.object_list %}
   <div class="pa-list">
     {% for row in page.object_list %}
+    <div class="pa-item">
     <div class="pa-row st-{{ row.state }}">
       <span class="pa-icon pa-icon--{{ row.kind }}" title="{{ row.kind_label }}" aria-hidden="true">
         {% if row.kind == 'pesticide_transport' %}
@@ -131,8 +163,11 @@
         <a class="pa-btn pa-btn--icon" href="{{ row.print_url }}" target="_blank" rel="noopener" title="طباعة" aria-label="طباعة">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
         </a>
+        <button type="button" class="pa-btn pa-insp-toggle" aria-expanded="false" aria-controls="insp-{{ row.permit.id }}" data-src="{% url 'permit_archive_inspection' row.permit.id %}">التفتيش <span aria-hidden="true">▾</span></button>
         <a class="pa-btn pa-btn--primary" href="{{ row.view_url }}">عرض</a>
       </div>
+    </div>
+    <div class="pa-insp" id="insp-{{ row.permit.id }}" hidden></div>
     </div>
     {% endfor %}
   </div>
@@ -149,4 +184,23 @@
   {% endif %}
 </div>
 </div>
+<script>
+(function () {
+  document.querySelectorAll('.pa-insp-toggle').forEach(function (btn) {
+    var panel = document.getElementById(btn.getAttribute('aria-controls'));
+    btn.addEventListener('click', function () {
+      var open = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      panel.hidden = !open;
+      if (!open || panel.dataset.loaded) return;
+      panel.dataset.loaded = '1';
+      panel.textContent = 'جارٍ التحميل…';
+      fetch(btn.getAttribute('data-src'), {credentials: 'same-origin'})
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(function (html) { panel.innerHTML = html; })
+        .catch(function () { panel.textContent = 'تعذّر تحميل بيانات التفتيش.'; delete panel.dataset.loaded; });
+    });
+  });
+})();
+</script>
 {% endblock %}

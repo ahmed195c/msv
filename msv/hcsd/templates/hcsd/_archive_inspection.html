@@ -1,0 +1,43 @@
+{% comment %}
+The inspection of one archived permit, loaded into its row on the permits
+archive page (see permit_inspection_summary.py). Styles live in permit_archive.html.
+{% endcomment %}
+{% if is_waste %}
+  <div class="pi-title">تصريح النفايات ما له تفتيش خاص فيه، التفتيش يكون على كل طلب تخلص:</div>
+  {% for d in disposals %}
+  <div class="pi-disposal">
+    <div class="pi-disposal__head">
+      <strong>طلب تخلص — {{ d.request.get_waste_type_display }}</strong>
+      <span class="pi-chip pi-chip--{{ d.request.status }}">{{ d.request.get_status_display }}</span>
+    </div>
+    <div class="pi-facts">
+      <span>تاريخ الطلب: <b class="mono">{{ d.request.request_date|date:"d/m/Y" }}</b></span>
+      <span>المفتش: <b>{{ d.inspector|default:"—" }}</b></span>
+      {% if d.request.decided_at %}<span>تاريخ القرار: <b class="mono">{{ d.request.decided_at|date:"d/m/Y" }}</b></span>{% endif %}
+    </div>
+    {% if d.request.inspection_notes %}<div class="pi-notes">{{ d.request.inspection_notes }}</div>{% endif %}
+    {% include "hcsd/_archive_inspection_files.html" with photos=d.photos documents=d.documents docs_label="مستندات الطلب" %}
+  </div>
+  {% empty %}
+  <div class="pi-empty">ما فيه طلبات تخلص على هذا التصريح.</div>
+  {% endfor %}
+  {% if documents %}{% include "hcsd/_archive_inspection_files.html" with photos=None documents=documents docs_label="مستندات التصريح" %}{% endif %}
+{% else %}
+  <ol class="pi-steps">
+    {% for step in steps %}
+    <li class="pi-step{% if step.done %} is-done{% endif %}">
+      <span class="pi-step__dot" aria-hidden="true">{% if step.done %}✓{% else %}{{ forloop.counter }}{% endif %}</span>
+      <span class="pi-step__label">{{ step.label }}</span>
+      <span class="pi-step__at mono">{% if step.at %}{{ step.at|date:"d/m/Y" }}{% else %}—{% endif %}</span>
+      {% if step.by %}<span class="pi-step__by">{{ step.by }}</span>{% endif %}
+      {% if step.note %}<span class="pi-step__note">{{ step.note }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  <div class="pi-facts">
+    <span>المفتش: <b>{{ inspector|default:"غير مسجل" }}</b></span>
+    <span>نتيجة التفتيش: {% if decision_label %}<span class="pi-chip pi-chip--{{ decision }}">{{ decision_label }}</span>{% else %}<b>غير مسجلة</b>{% endif %}</span>
+  </div>
+  {% if comments %}<div class="pi-notes"><b>ملاحظات التفتيش:</b> {{ comments }}</div>{% endif %}
+  {% include "hcsd/_archive_inspection_files.html" %}
+{% endif %}
