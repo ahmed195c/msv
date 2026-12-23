@@ -461,6 +461,11 @@ input[type="date"]::-webkit-datetime-edit         { direction: rtl;   }
           التصاريح
         </a>
 
+        <a href="{% url 'permit_archive' %}" class="sidebar-link {% if request.resolver_match.url_name == 'permit_archive' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
+          أرشيف التصاريح
+        </a>
+
         <a href="{% url 'clearance_list' %}" class="sidebar-link {% if request.resolver_match.url_name == 'clearance_list' %}active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
           متابعة الطلبات

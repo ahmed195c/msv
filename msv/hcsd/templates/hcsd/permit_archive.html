@@ -1,0 +1,154 @@
+{% extends "hcsd/base.html" %}
+{% block title %}أرشيف التصاريح{% endblock %}
+{% block content %}
+<style>
+.pa-page {
+  --ink-1: #253a4f; --ink-2: #41576f; --ink-3: #6f8194; --ink-4: #97a6b5;
+  --surface-1: #f4f6f9; --surface-2: #e9eef3; --border: #dfe5ec;
+  --accent: #0e7490; --accent-dk: #0b5568; --accent-lt: #e6f2f4;
+  --mono: 'JetBrains Mono', monospace;
+  padding: 24px 16px 56px; direction: rtl; color: var(--ink-1);
+  font-family: 'IBM Plex Sans Arabic', 'Tahoma', sans-serif;
+}
+.pa-wrap { max-width: 1160px; margin: 0 auto; }
+.pa-head h1 { font-size: clamp(20px,2.4vw,26px); font-weight: 800; margin: 0; }
+.pa-head p { font-size: 13px; color: var(--ink-3); margin: 4px 0 18px; }
+
+.pa-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.pa-chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; border: 1.5px solid var(--border); background: #fff; color: var(--ink-2); font-size: 13px; font-weight: 700; text-decoration: none; }
+.pa-chip:hover { border-color: var(--accent); color: var(--accent); }
+.pa-chip b { font-family: var(--mono); font-size: 12px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
+.pa-chip.is-on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pa-chip.is-on b { background: rgba(255,255,255,.22); color: #fff; }
+.pa-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--tone); }
+
+.pa-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; background: #fff; border: 1.5px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 16px; }
+.pa-filters input, .pa-filters select { font-family: inherit; font-size: 13.5px; padding: 8px 12px; border: 1.5px solid var(--border); border-radius: 9px; background: #fff; color: var(--ink-1); }
+.pa-filters input { flex: 1; min-width: 200px; }
+.pa-filters input:focus, .pa-filters select:focus { outline: none; border-color: var(--accent); }
+.pa-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 9px; font-size: 13px; font-weight: 700; text-decoration: none; font-family: inherit; cursor: pointer; border: 1.5px solid var(--border); background: #fff; color: var(--ink-2); white-space: nowrap; }
+.pa-btn:hover { background: var(--surface-1); }
+.pa-btn--primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pa-btn--primary:hover { background: var(--accent-dk); }
+.pa-btn--icon { padding: 7px 9px; }
+
+/* tones per state */
+.st-expired   { --tone: #dc2626; --tone-bg: #fee2e2; --tone-ink: #991b1b; }
+.st-old       { --tone: #64748b; --tone-bg: #f1f5f9; --tone-ink: #475569; }
+.st-cancelled { --tone: #94a3b8; --tone-bg: #f8fafc; --tone-ink: #64748b; }
+
+.pa-list { display: flex; flex-direction: column; gap: 8px; }
+.pa-row { display: flex; align-items: center; gap: 14px; padding: 11px 14px; background: #fff; border: 1.5px solid var(--border); border-inline-start: 4px solid var(--tone); border-radius: 10px; }
+.pa-row:hover { border-color: #cbd5e1; border-inline-start-color: var(--tone); box-shadow: 0 4px 14px -8px rgba(15,23,42,.25); }
+.pa-row.st-old, .pa-row.st-cancelled { background: #fbfcfd; }
+.pa-icon { width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0; }
+.pa-icon--pest_control { background: #ecfdf5; color: #047857; }
+.pa-icon--pesticide_transport { background: #eff6ff; color: #1d4ed8; }
+.pa-icon--waste_disposal { background: #fff7ed; color: #c2410c; }
+.pa-main { flex: 1; min-width: 0; }
+.pa-company { font-size: 14px; font-weight: 700; color: var(--ink-1); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.pa-company:hover { color: var(--accent); }
+.pa-meta { font-size: 12px; color: var(--ink-3); margin-top: 3px; display: flex; gap: 10px; flex-wrap: wrap; }
+.pa-meta .mono, .pa-dates .mono, .pa-no strong { font-family: var(--mono); }
+.pa-dates { font-size: 12.5px; color: var(--ink-2); text-align: center; min-width: 190px; }
+.pa-dates span { color: var(--ink-4); margin: 0 4px; }
+.pa-no { text-align: center; min-width: 70px; line-height: 1.2; }
+.pa-no small { display: block; font-size: 10px; color: var(--ink-4); }
+.pa-no strong { font-size: 13.5px; }
+.pa-state { min-width: 112px; text-align: center; }
+.pa-pill { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--tone-bg); color: var(--tone-ink); }
+.pa-days { display: block; font-size: 11px; color: var(--ink-3); margin-top: 3px; }
+.pa-actions { display: flex; gap: 6px; }
+
+.pa-empty { padding: 36px 18px; text-align: center; color: var(--ink-4); font-size: 14px; background: var(--surface-1); border: 1.5px dashed var(--border); border-radius: 12px; }
+.pa-pager { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 18px; font-size: 13px; color: var(--ink-3); }
+
+@media (max-width: 860px) {
+  .pa-row { flex-wrap: wrap; }
+  .pa-main { flex-basis: calc(100% - 52px); }
+  .pa-dates { min-width: 0; text-align: start; }
+  .pa-actions { margin-inline-start: auto; }
+  .pa-filters input { flex-basis: 100%; }
+}
+</style>
+
+<div class="pa-page">
+<div class="pa-wrap">
+  <div class="pa-head">
+    <h1>أرشيف التصاريح</h1>
+    <p>التصاريح اللي انتهى العمل فيها: المنتهية، والقديمة (صدر بعدها تصريح أحدث لنفس الشركة)، والملغاة. التصاريح السارية تتابع من صفحة التصاريح وصفحة الشركة.</p>
+  </div>
+
+  <nav class="pa-chips" aria-label="تصفية حسب الحالة">
+    {% for chip in chips %}
+    <a class="pa-chip{% if chip.key %} st-{{ chip.key }}{% endif %}{% if chip.key == state %} is-on{% endif %}" href="{{ chip.url }}"{% if chip.key == state %} aria-current="page"{% endif %}>
+      {% if chip.key %}<i aria-hidden="true"></i>{% endif %}{{ chip.label }} <b>{{ chip.count }}</b>
+    </a>
+    {% endfor %}
+  </nav>
+
+  <form class="pa-filters" method="get">
+    {% if state %}<input type="hidden" name="state" value="{{ state }}">{% endif %}
+    <input type="search" name="q" value="{{ query }}" placeholder="ابحث باسم الشركة أو رقم الرخصة أو رقم التصريح" aria-label="بحث">
+    <select name="type" aria-label="نوع التصريح" onchange="this.form.submit()">
+      <option value="">كل الأنواع</option>
+      {% for value, label in types %}<option value="{{ value }}"{% if kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="pa-btn pa-btn--primary">بحث</button>
+    {% if is_filtered %}<a class="pa-btn" href="{% url 'permit_archive' %}">مسح</a>{% endif %}
+  </form>
+
+  {% if page.object_list %}
+  <div class="pa-list">
+    {% for row in page.object_list %}
+    <div class="pa-row st-{{ row.state }}">
+      <span class="pa-icon pa-icon--{{ row.kind }}" title="{{ row.kind_label }}" aria-hidden="true">
+        {% if row.kind == 'pesticide_transport' %}
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17h4V5H2v12h3"/><path d="M14 8h4l4 4v5h-3"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+        {% elif row.kind == 'waste_disposal' %}
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+        {% else %}
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        {% endif %}
+      </span>
+      <div class="pa-main">
+        {% if row.permit.company %}
+        <a class="pa-company" href="{% url 'company_detail' row.permit.company.id %}">{{ row.permit.company.name }}</a>
+        {% else %}<span class="pa-company">—</span>{% endif %}
+        <div class="pa-meta">
+          <span>{{ row.kind_label }}</span>
+          {% if row.permit.company.number %}<span>رخصة: <span class="mono">{{ row.permit.company.number }}</span></span>{% endif %}
+        </div>
+      </div>
+      <div class="pa-dates">
+        <span class="mono">{{ row.permit.issue_date|date:"d/m/Y"|default:"—" }}</span><span>←</span><span class="mono">{{ row.permit.dateOfExpiry|date:"d/m/Y"|default:"—" }}</span>
+      </div>
+      <div class="pa-no"><small>رقم التصريح</small><strong>{{ row.permit.permit_no|default:"—" }}</strong></div>
+      <div class="pa-state">
+        <span class="pa-pill">{{ row.state_label }}</span>
+        {% if row.state == 'expired' and row.days_ago %}<span class="pa-days">منذ {{ row.days_ago }} يوم</span>
+        {% elif row.state == 'old' %}<span class="pa-days">صدر تصريح أحدث</span>{% endif %}
+      </div>
+      <div class="pa-actions">
+        <a class="pa-btn pa-btn--icon" href="{{ row.print_url }}" target="_blank" rel="noopener" title="طباعة" aria-label="طباعة">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        </a>
+        <a class="pa-btn pa-btn--primary" href="{{ row.view_url }}">عرض</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if page.has_other_pages %}
+  <div class="pa-pager">
+    {% if page.has_previous %}<a class="pa-btn" href="?{{ page_params }}{% if page_params %}&{% endif %}page={{ page.previous_page_number }}">السابق</a>{% endif %}
+    <span>صفحة {{ page.number }} من {{ page.paginator.num_pages }} — {{ page.paginator.count }} تصريح</span>
+    {% if page.has_next %}<a class="pa-btn" href="?{{ page_params }}{% if page_params %}&{% endif %}page={{ page.next_page_number }}">التالي</a>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="pa-empty">{% if is_filtered %}لا توجد تصاريح مطابقة.{% else %}لا توجد تصاريح مؤرشفة بعد.{% endif %}</div>
+  {% endif %}
+</div>
+</div>
+{% endblock %}
